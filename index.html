@@ -1,0 +1,263 @@
+import json
+import sqlite3
+from datetime import datetime
+from flask import Flask, jsonify, request, send_from_directory
+from flask_cors import CORS
+
+app = Flask(__name__, static_folder=".")
+CORS(app)
+
+DB_PATH = "bb_rende_facil.db"
+CDI_ANUAL = 0.1075
+
+
+def get_db():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def obter_faixa_cdi(dias: int):
+    if dias <= 30:
+        return {"faixa": 1, "nome": "Faixa 1 (1 a 30 dias)", "pct_cdi": 10.0, "ir_pct": 22.5, "iof_pct": 15.0 if dias < 30 else 0.0}
+    elif dias <= 180:
+        return {"faixa": 2, "nome": "Faixa 2 (31 a 180 dias)", "pct_cdi": 40.0, "ir_pct": 22.5, "iof_pct": 0.0}
+    elif dias <= 360:
+        return {"faixa": 3, "nome": "Faixa 3 (181 a 360 dias)", "pct_cdi": 70.0, "ir_pct": 20.0, "iof_pct": 0.0}
+    elif dias <= 720:
+        return {"faixa": 4, "nome": "Faixa 4 (361 a 720 dias)", "pct_cdi": 90.0, "ir_pct": 17.5, "iof_pct": 0.0}
+    else:
+        return {"faixa": 5, "nome": "Faixa 5 (Acima de 720 dias)", "pct_cdi": 100.0, "ir_pct": 15.0, "iof_pct": 0.0}
+
+
+def init_db():
+    with get_db() as conn:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS clientes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                agencia TEXT NOT NULL,
+                conta TEXT NOT NULL,
+                nome TEXT NOT NULL,
+                saldo_disponivel REAL NOT NULL DEFAULT 5236.18,
+                rende_facil_ativo INTEGER NOT NULL DEFAULT 0,
+                faixa_atual INTEGER NOT NULL DEFAULT 1,
+                data_ativacao TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS movimentacoes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                cliente_id INTEGER NOT NULL,
+                data_label TEXT NOT NULL,
+                descricao TEXT NOT NULL,
+                tipo TEXT NOT NULL,
+                valor REAL NOT NULL,
+                FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+            );
+
+            CREATE TABLE IF NOT EXISTS eventos_telemetria (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                modo TEXT NOT NULL DEFAULT 'teste',
+                participante TEXT NOT NULL DEFAULT 'P01',
+                timestamp TEXT NOT NULL,
+                tela_atual TEXT,
+                duracao_na_tela_ms INTEGER DEFAULT 0,
+                tipo TEXT NOT NULL,
+                payload TEXT
+            );
+        """)
+
+        existe = conn.execute("SELECT id FROM clientes LIMIT 1").fetchone()
+        if not existe:
+            cur = conn.execute(
+                "INSERT INTO clientes (agencia, conta, nome, saldo_disponivel, rende_facil_ativo, faixa_atual) VALUES (?, ?, ?, ?, ?, ?)",
+                ("1234", "56789-0", "Lucas", 5236.18, 0, 1),
+            )
+            cliente_id = cur.lastrowid
+            movs_iniciais = [
+                (cliente_id, "24 de maio", "Aplicação automática", "auto", 0.87),
+                (cliente_id, "23 de maio", "Resgate automático Pix", "auto", -120.00),
+                (cliente_id, "22 de maio", "Crédito de rendimento", "manual", 0.84),
+            ]
+            conn.executemany(
+                "INSERT INTO movimentacoes (cliente_id, data_label, descricao, tipo, valor) VALUES (?, ?, ?, ?, ?)",
+                movs_iniciais,
+            )
+        conn.commit()
+
+
+@app.route("/")
+def index():
+    return send_from_directory(".", "prototipo_bb_rende_facil_participante.html")
+
+
+@app.route("/moderador")
+def moderador():
+    return send_from_directory(".", "prototipo_bb_rende_facil.html")
+
+
+@app.route("/api/login", methods=["POST"])
+def login():
+    body = request.get_json(silent=True) or {}
+    agencia = body.get("agencia", "1234").strip()
+    conta = body.get("conta", "56789-0").strip()
+    with get_db() as conn:
+        cliente = conn.execute("SELECT * FROM clientes WHERE agencia = ? AND conta = ?", (agencia, conta)).fetchone()
+        if not cliente:
+            cliente = conn.execute("SELECT * FROM clientes LIMIT 1").fetchone()
+    return jsonify({"status": "autenticado", "cliente": dict(cliente)})
+
+
+@app.route("/api/conta/<int:cliente_id>", methods=["GET"])
+def dados_conta(cliente_id):
+    with get_db() as conn:
+        cliente = conn.execute("SELECT * FROM clientes WHERE id = ?", (cliente_id,)).fetchone()
+        if not cliente:
+            return jsonify({"erro": "Cliente não encontrado"}), 404
+        movs = conn.execute(
+            "SELECT id, data_label, descricao, tipo, valor FROM movimentacoes WHERE cliente_id = ? ORDER BY id DESC",
+            (cliente_id,),
+        ).fetchall()
+    return jsonify({
+        "cliente": dict(cliente),
+        "mostrar_banner_captacao": not bool(cliente["rende_facil_ativo"]),
+        "movimentacoes": [dict(m) for m in movs],
+    })
+
+
+@app.route("/api/simular", methods=["POST"])
+def simular():
+    body = request.get_json(silent=True) or {}
+    valor = float(body.get("valor") or 0)
+    dias = int(body.get("dias") or 365)
+    regra = obter_faixa_cdi(dias)
+    taxa_efetiva = CDI_ANUAL * (regra["pct_cdi"] / 100.0)
+    rend_bruto = valor * ((1 + taxa_efetiva) ** (dias / 365.0) - 1)
+    iof = rend_bruto * (regra["iof_pct"] / 100.0)
+    ir = (rend_bruto - iof) * (regra["ir_pct"] / 100.0)
+    total_impostos = iof + ir
+    rend_liquido = rend_bruto - total_impostos
+    pct_liquido = (rend_liquido / rend_bruto * 100.0) if rend_bruto > 0 else 100.0
+    pct_impostos = (total_impostos / rend_bruto * 100.0) if rend_bruto > 0 else 0.0
+    return jsonify({
+        "valor_aplicado": round(valor, 2),
+        "dias": dias,
+        "faixa": regra["faixa"],
+        "faixa_nome": regra["nome"],
+        "pct_cdi": regra["pct_cdi"],
+        "rendimento_bruto": round(rend_bruto, 2),
+        "iof": round(iof, 2),
+        "ir": round(ir, 2),
+        "ir_pct": regra["ir_pct"],
+        "total_impostos": round(total_impostos, 2),
+        "rendimento_liquido": round(rend_liquido, 2),
+        "pct_liquido": round(pct_liquido, 1),
+        "pct_impostos": round(pct_impostos, 1),
+    })
+
+
+@app.route("/api/rende-facil/ativar", methods=["POST"])
+def ativar_rende_facil():
+    body = request.get_json(silent=True) or {}
+    cliente_id = int(body.get("cliente_id") or 1)
+    agora = datetime.now().isoformat()
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE clientes SET rende_facil_ativo = 1, faixa_atual = 1, data_ativacao = ? WHERE id = ?",
+            (agora, cliente_id),
+        )
+        conn.execute(
+            "INSERT INTO movimentacoes (cliente_id, data_label, descricao, tipo, valor) VALUES (?, ?, ?, ?, ?)",
+            (cliente_id, "Hoje", "Ativação BB Rende Fácil (Faixa 1 • 10% CDI)", "auto", 0.0),
+        )
+        conn.commit()
+        cliente = conn.execute("SELECT * FROM clientes WHERE id = ?", (cliente_id,)).fetchone()
+    return jsonify({"status": "ativado", "cliente": dict(cliente)})
+
+
+@app.route("/api/rende-facil/resetar/<int:cliente_id>", methods=["POST"])
+def resetar_cliente(cliente_id):
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE clientes SET rende_facil_ativo = 0, faixa_atual = 1, data_ativacao = NULL WHERE id = ?",
+            (cliente_id,),
+        )
+        conn.commit()
+    return jsonify({"status": "resetado"})
+
+
+@app.route("/api/rende-facil/dashboard/<int:cliente_id>", methods=["GET"])
+def dashboard(cliente_id):
+    dias = int(request.args.get("dias", 30))
+    with get_db() as conn:
+        cliente = conn.execute("SELECT * FROM clientes WHERE id = ?", (cliente_id,)).fetchone()
+        if not cliente:
+            return jsonify({"erro": "Cliente não encontrado"}), 404
+        movs = conn.execute(
+            "SELECT id, data_label, descricao, tipo, valor FROM movimentacoes WHERE cliente_id = ? ORDER BY id DESC",
+            (cliente_id,),
+        ).fetchall()
+
+    regra = obter_faixa_cdi(dias)
+    saldo = cliente["saldo_disponivel"]
+    taxa_efetiva = CDI_ANUAL * (regra["pct_cdi"] / 100.0)
+    bruto = saldo * ((1 + taxa_efetiva) ** (dias / 365.0) - 1)
+    iof = bruto * (regra["iof_pct"] / 100.0)
+    ir = (bruto - iof) * (regra["ir_pct"] / 100.0)
+    liquido = bruto - iof - ir
+
+    curvas_svg = {
+        15: {"curva": "M 0,75 Q 100,70 150,55 T 300,25", "area": "M 0,75 Q 100,70 150,55 T 300,25 L 300,80 L 0,80 Z", "inicio": "Há 15 dias"},
+        30: {"curva": "M 0,70 Q 75,60 150,40 T 300,10", "area": "M 0,70 Q 75,60 150,40 T 300,10 L 300,80 L 0,80 Z", "inicio": "Há 30 dias"},
+        180: {"curva": "M 0,75 Q 100,45 200,20 T 300,5", "area": "M 0,75 Q 100,45 200,20 T 300,5 L 300,80 L 0,80 Z", "inicio": "Há 6 meses"},
+        365: {"curva": "M 0,78 Q 120,50 220,15 T 300,2", "area": "M 0,78 Q 120,50 220,15 T 300,2 L 300,80 L 0,80 Z", "inicio": "Há 1 ano"},
+    }
+    grafico = curvas_svg.get(dias, curvas_svg[30])
+
+    return jsonify({
+        "cliente_nome": cliente["nome"],
+        "rende_facil_ativo": bool(cliente["rende_facil_ativo"]),
+        "dias": dias,
+        "faixa_atual": regra["faixa"],
+        "faixa_nome": regra["nome"],
+        "pct_cdi": regra["pct_cdi"],
+        "rendimento_bruto": round(bruto, 2),
+        "ir_valor": round(ir, 2),
+        "ir_pct": regra["ir_pct"],
+        "iof_valor": round(iof, 2),
+        "rendimento_liquido": round(liquido, 2),
+        "grafico": grafico,
+        "movimentacoes": [dict(m) for m in movs],
+    })
+
+
+@app.route("/api/eventos", methods=["POST"])
+def registrar_evento():
+    data = request.get_json(silent=True) or {}
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO eventos_telemetria (
+                session_id, modo, participante, timestamp,
+                tela_atual, duracao_na_tela_ms, tipo, payload
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                data.get("session_id", "sem_sessao"),
+                data.get("modo", "teste"),
+                data.get("participante", "P01"),
+                data.get("timestamp", datetime.now().isoformat()),
+                data.get("tela_atual", ""),
+                int(data.get("duracao_na_tela_ms") or 0),
+                data.get("tipo", "evento"),
+                json.dumps(data.get("payload", {}), ensure_ascii=False),
+            ),
+        )
+        conn.commit()
+    return jsonify({"status": "gravado"}), 201
+
+
+init_db()
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=True)
