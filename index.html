@@ -1,263 +1,454 @@
-import json
-import sqlite3
-from datetime import datetime
-from flask import Flask, jsonify, request, send_from_directory
-from flask_cors import CORS
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banco do Brasil - BB Rende Fácil (Dinâmico com API + Fallback)</title>
+    <style>
+        :root {
+            --bb-blue: #0038A8;
+            --bb-dark-blue: #002D4B;
+            --bb-yellow: #FFEF00;
+            --bg-color: #F4F6F9;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #e4e9f0;
+            margin: 0;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .telemetry-bar {
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .telemetry-bar select, .telemetry-bar input {
+            width: auto;
+            margin: 0;
+            padding: 3px 6px;
+            font-size: 11px;
+            border-radius: 5px;
+            border: 1px solid #475569;
+            background: #1e293b;
+            color: white;
+        }
+        .telemetry-bar button {
+            background: #334155;
+            color: #f8fafc;
+            border: 1px solid #475569;
+            padding: 4px 8px;
+            border-radius: 5px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+        .telemetry-bar button:hover {
+            background: #475569;
+        }
+        .telemetry-bar button.btn-results {
+            background: #2563eb;
+            border-color: #3b82f6;
+            font-weight: bold;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            background: #f59e0b;
+        }
+        .status-dot.online {
+            background: #22c55e;
+        }
+        .moderator-hidden {
+            display: none !important;
+        }
+        .mod-fab {
+            position: fixed;
+            bottom: 12px;
+            right: 12px;
+            background: rgba(15, 23, 42, 0.75);
+            color: #e2e8f0;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 999px;
+            padding: 6px 11px;
+            font-size: 10px;
+            cursor: pointer;
+            z-index: 60;
+            backdrop-filter: blur(4px);
+        }
+        .mod-fab:hover {
+            background: #0f172a;
+            color: #FFEF00;
+        }
+        .top-nav {
+            background: var(--bb-dark-blue);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .top-nav button {
+            background: var(--bb-yellow);
+            border: none;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #002D4B;
+        }
+        .phone-container {
+            width: 380px;
+            height: 760px;
+            background-color: var(--bg-color);
+            border-radius: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            border: 10px solid #222;
+        }
+        .screen {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            overflow-y: auto;
+            background-color: var(--bg-color);
+            scroll-behavior: smooth;
+        }
+        .screen.active {
+            display: flex;
+        }
+        .btn-bb {
+            width: 100%;
+            background: var(--bb-yellow);
+            border: none;
+            padding: 14px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            color: #002D4B;
+            font-size: 15px;
+            text-align: center;
+        }
+        .btn-bb:hover {
+            background: #e5d600;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin: 6px 0 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+        .search-box {
+            display: flex;
+            align-items: center;
+            background: white;
+            border: 1px solid #d8e0ea;
+            border-radius: 10px;
+            padding: 6px 10px;
+            margin-bottom: 12px;
+            gap: 6px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+        }
+        .search-box input {
+            border: none;
+            margin: 0;
+            padding: 4px;
+            font-size: 12px;
+            outline: none;
+            background: transparent;
+        }
+        .search-box button {
+            background: var(--bb-blue);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 5px 9px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .search-feedback {
+            font-size: 11px;
+            color: #b45309;
+            background: #fef3c7;
+            padding: 6px 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: none;
+        }
+        .carousel-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 20, 45, 0.65);
+            z-index: 50;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .carousel-overlay.active {
+            display: flex;
+        }
+        .carousel-modal {
+            width: 100%;
+            max-width: 340px;
+            background: white;
+            border-radius: 18px;
+            padding: 18px;
+            box-shadow: 0 14px 32px rgba(0,0,0,0.28);
+            color: #1e293b;
+        }
+        .carousel-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px;
+            min-height: 135px;
+            margin-bottom: 12px;
+        }
+        .carousel-dots {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        .carousel-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #cbd5e1;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+        }
+        .carousel-dot.active {
+            background: var(--bb-blue);
+            width: 20px;
+            border-radius: 6px;
+        }
+        .results-modal {
+            width: 100%;
+            max-width: 720px;
+            max-height: 86vh;
+            overflow-y: auto;
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 20px 45px rgba(0,0,0,0.32);
+            color: #1e293b;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .kpi-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px;
+        }
+        .kpi-card .kpi-label {
+            font-size: 11px;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+        .kpi-card .kpi-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--bb-dark-blue);
+        }
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-top: 8px;
+        }
+        .results-table th, .results-table td {
+            border-bottom: 1px solid #e2e8f0;
+            padding: 7px 8px;
+            text-align: left;
+        }
+        .results-table th {
+            background: #f1f5f9;
+            color: #334155;
+            font-weight: bold;
+        }
+        .info-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.45);
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 11px;
+            line-height: 16px;
+            text-align: center;
+            cursor: pointer;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .info-box {
+            display: none;
+            background: rgba(255,255,255,0.14);
+            border: 1px solid rgba(255,255,255,0.25);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 11px;
+            margin-top: 8px;
+            text-align: left;
+            line-height: 1.4;
+        }
+        .info-box.active {
+            display: block;
+        }
+        .tier-row {
+            margin-bottom: 8px;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+        .tier-row.current-tier {
+            background: #eff6ff;
+            border-color: #93c5fd;
+        }
+        .tier-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            margin-bottom: 3px;
+            align-items: center;
+        }
+        .tier-badge-now {
+            background: #0038A8;
+            color: #FFEF00;
+            font-size: 9px;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 999px;
+            margin-left: 4px;
+        }
+        .tier-track {
+            height: 7px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .tier-fill {
+            height: 100%;
+            background: var(--bb-blue);
+            border-radius: 999px;
+        }
+        .toggle-btn {
+            background: #eef2f7;
+            color: var(--bb-dark-blue);
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
 
-app = Flask(__name__, static_folder=".")
-CORS(app)
+    <button type="button" id="btn-toggle-moderador" class="mod-fab" onclick="alternarModoModerador()" title="Exibir ou ocultar controles de teste">🔧 Moderador</button>
 
-DB_PATH = "bb_rende_facil.db"
-CDI_ANUAL = 0.1075
+    <div id="barra-telemetria" class="telemetry-bar moderator-hidden">
+        <span><span id="api-status-dot" class="status-dot"></span> <strong id="api-status-txt">Local</strong></span>
+        <label>Modo:
+            <select id="select-modo" onchange="atualizarConfigSessao()">
+                <option value="teste" selected>Teste Real</option>
+                <option value="demo">Demo</option>
+            </select>
+        </label>
+        <label>Participante:
+            <input type="text" id="input-participante" value="P01" style="width: 55px;" onchange="atualizarConfigSessao()">
+        </label>
+        <button type="button" onclick="novaSessao()">Nova sessão</button>
+        <button type="button" class="btn-results" onclick="abrirPainelResultados()">📊 Ver Resultados (<span id="contador-eventos">0</span>)</button>
+        <button type="button" onclick="baixarCSVLocal()">Exportar CSV</button>
+    </div>
 
+    <div id="barra-atalhos-topo" class="top-nav moderator-hidden">
+        <span>Ir para a tela:</span>
+        <button type="button" onclick="mudarTela('tela-login', 'atalho_topo')">1. Login</button>
+        <button type="button" onclick="mudarTela('tela-home', 'atalho_topo')">2. Home</button>
+        <button type="button" onclick="mudarTela('tela-oferta', 'atalho_topo')">3. Explicação & Simulador</button>
+        <button type="button" onclick="mudarTela('tela-sucesso', 'atalho_topo')">4. Sucesso</button>
+        <button type="button" onclick="mudarTela('tela-dashboard', 'atalho_topo')">5. Dashboard & Gráfico</button>
+    </div>
 
-def get_db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    <div class="phone-container">
 
+        <!-- TELA 1: LOGIN -->
+        <div id="tela-login" class="screen active" style="background: linear-gradient(135deg, #0038A8, #002D4B); color: white; padding: 24px; justify-content: center;">
+            <div style="background: white; color: #333; padding: 24px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+                <div style="background: #FFEF00; width: 40px; height: 30px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #002D4B; border-radius: 4px; margin-bottom: 15px;">BB</div>
+                <h2 style="margin-top:0; color: #002D4B; font-size: 20px;">Olá, vamos começar</h2>
+                <p style="font-size: 12px; color: #666; margin-bottom: 16px;">Digite seus dados para acessar sua conta.</p>
+                
+                <label style="font-size: 12px; font-weight: bold; color: #444;">Agência</label>
+                <input type="text" id="login-agencia" value="1234">
+                
+                <label style="font-size: 12px; font-weight: bold; color: #444;">Conta</label>
+                <input type="text" id="login-conta" value="56789-0">
+                
+                <label style="font-size: 12px; font-weight: bold; color: #444;">Senha de 8 dígitos</label>
+                <input type="password" value="12345678">
+                
+                <button type="button" id="btn-acessar-conta" onclick="fazerLogin()" class="btn-bb" style="margin-top: 8px;">Acessar minha conta</button>
+            </div>
+        </div>
 
-def obter_faixa_cdi(dias: int):
-    if dias <= 30:
-        return {"faixa": 1, "nome": "Faixa 1 (1 a 30 dias)", "pct_cdi": 10.0, "ir_pct": 22.5, "iof_pct": 15.0 if dias < 30 else 0.0}
-    elif dias <= 180:
-        return {"faixa": 2, "nome": "Faixa 2 (31 a 180 dias)", "pct_cdi": 40.0, "ir_pct": 22.5, "iof_pct": 0.0}
-    elif dias <= 360:
-        return {"faixa": 3, "nome": "Faixa 3 (181 a 360 dias)", "pct_cdi": 70.0, "ir_pct": 20.0, "iof_pct": 0.0}
-    elif dias <= 720:
-        return {"faixa": 4, "nome": "Faixa 4 (361 a 720 dias)", "pct_cdi": 90.0, "ir_pct": 17.5, "iof_pct": 0.0}
-    else:
-        return {"faixa": 5, "nome": "Faixa 5 (Acima de 720 dias)", "pct_cdi": 100.0, "ir_pct": 15.0, "iof_pct": 0.0}
+        <!-- TELA 2: HOME -->
+        <div id="tela-home" class="screen" style="padding: 16px; background-color: #F4F6F9;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 13px; color: #333;">Olá, <strong id="home-cliente-nome">Lucas</strong></span>
+                <span id="home-conta-badge" style="font-size: 11px; background: #e2e8f0; padding: 3px 8px; border-radius: 10px; color: #555;">Ag. 1234 • Cc. 56789-0</span>
+            </div>
 
+            <div class="search-box">
+                <span>🔎</span>
+                <input
+                    type="text"
+                    id="home-busca"
+                    placeholder='Buscar "render", "poupar" ou "rende fácil"...'
+                    oninput="buscarInteligente(false)"
+                    onkeydown="if(event.key === 'Enter') buscarInteligente(true)"
+                >
+                <button type="button" onclick="buscarInteligente(true)">Buscar</button>
+            </div>
+            <div id="busca-feedback" class="search-feedback"></div>
 
-def init_db():
-    with get_db() as conn:
-        conn.executescript("""
-            CREATE TABLE IF NOT EXISTS clientes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                agencia TEXT NOT NULL,
-                conta TEXT NOT NULL,
-                nome TEXT NOT NULL,
-                saldo_disponivel REAL NOT NULL DEFAULT 5236.18,
-                rende_facil_ativo INTEGER NOT NULL DEFAULT 0,
-                faixa_atual INTEGER NOT NULL DEFAULT 1,
-                data_ativacao TEXT
-            );
+            <div style="font-size: 18px; font-weight: bold; color: #002D4B; margin-bottom: 10px;">Conta corrente</div>
 
-            CREATE TABLE IF NOT EXISTS movimentacoes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                cliente_id INTEGER NOT NULL,
-                data_label TEXT NOT NULL,
-                descricao TEXT NOT NULL,
-                tipo TEXT NOT NULL,
-                valor REAL NOT NULL,
-                FOREIGN KEY (cliente_id) REFERENCES clientes(id)
-            );
-
-            CREATE TABLE IF NOT EXISTS eventos_telemetria (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                session_id TEXT NOT NULL,
-                modo TEXT NOT NULL DEFAULT 'teste',
-                participante TEXT NOT NULL DEFAULT 'P01',
-                timestamp TEXT NOT NULL,
-                tela_atual TEXT,
-                duracao_na_tela_ms INTEGER DEFAULT 0,
-                tipo TEXT NOT NULL,
-                payload TEXT
-            );
-        """)
-
-        existe = conn.execute("SELECT id FROM clientes LIMIT 1").fetchone()
-        if not existe:
-            cur = conn.execute(
-                "INSERT INTO clientes (agencia, conta, nome, saldo_disponivel, rende_facil_ativo, faixa_atual) VALUES (?, ?, ?, ?, ?, ?)",
-                ("1234", "56789-0", "Lucas", 5236.18, 0, 1),
-            )
-            cliente_id = cur.lastrowid
-            movs_iniciais = [
-                (cliente_id, "24 de maio", "Aplicação automática", "auto", 0.87),
-                (cliente_id, "23 de maio", "Resgate automático Pix", "auto", -120.00),
-                (cliente_id, "22 de maio", "Crédito de rendimento", "manual", 0.84),
-            ]
-            conn.executemany(
-                "INSERT INTO movimentacoes (cliente_id, data_label, descricao, tipo, valor) VALUES (?, ?, ?, ?, ?)",
-                movs_iniciais,
-            )
-        conn.commit()
-
-
-@app.route("/")
-def index():
-    return send_from_directory(".", "prototipo_bb_rende_facil_participante.html")
-
-
-@app.route("/moderador")
-def moderador():
-    return send_from_directory(".", "prototipo_bb_rende_facil.html")
-
-
-@app.route("/api/login", methods=["POST"])
-def login():
-    body = request.get_json(silent=True) or {}
-    agencia = body.get("agencia", "1234").strip()
-    conta = body.get("conta", "56789-0").strip()
-    with get_db() as conn:
-        cliente = conn.execute("SELECT * FROM clientes WHERE agencia = ? AND conta = ?", (agencia, conta)).fetchone()
-        if not cliente:
-            cliente = conn.execute("SELECT * FROM clientes LIMIT 1").fetchone()
-    return jsonify({"status": "autenticado", "cliente": dict(cliente)})
-
-
-@app.route("/api/conta/<int:cliente_id>", methods=["GET"])
-def dados_conta(cliente_id):
-    with get_db() as conn:
-        cliente = conn.execute("SELECT * FROM clientes WHERE id = ?", (cliente_id,)).fetchone()
-        if not cliente:
-            return jsonify({"erro": "Cliente não encontrado"}), 404
-        movs = conn.execute(
-            "SELECT id, data_label, descricao, tipo, valor FROM movimentacoes WHERE cliente_id = ? ORDER BY id DESC",
-            (cliente_id,),
-        ).fetchall()
-    return jsonify({
-        "cliente": dict(cliente),
-        "mostrar_banner_captacao": not bool(cliente["rende_facil_ativo"]),
-        "movimentacoes": [dict(m) for m in movs],
-    })
-
-
-@app.route("/api/simular", methods=["POST"])
-def simular():
-    body = request.get_json(silent=True) or {}
-    valor = float(body.get("valor") or 0)
-    dias = int(body.get("dias") or 365)
-    regra = obter_faixa_cdi(dias)
-    taxa_efetiva = CDI_ANUAL * (regra["pct_cdi"] / 100.0)
-    rend_bruto = valor * ((1 + taxa_efetiva) ** (dias / 365.0) - 1)
-    iof = rend_bruto * (regra["iof_pct"] / 100.0)
-    ir = (rend_bruto - iof) * (regra["ir_pct"] / 100.0)
-    total_impostos = iof + ir
-    rend_liquido = rend_bruto - total_impostos
-    pct_liquido = (rend_liquido / rend_bruto * 100.0) if rend_bruto > 0 else 100.0
-    pct_impostos = (total_impostos / rend_bruto * 100.0) if rend_bruto > 0 else 0.0
-    return jsonify({
-        "valor_aplicado": round(valor, 2),
-        "dias": dias,
-        "faixa": regra["faixa"],
-        "faixa_nome": regra["nome"],
-        "pct_cdi": regra["pct_cdi"],
-        "rendimento_bruto": round(rend_bruto, 2),
-        "iof": round(iof, 2),
-        "ir": round(ir, 2),
-        "ir_pct": regra["ir_pct"],
-        "total_impostos": round(total_impostos, 2),
-        "rendimento_liquido": round(rend_liquido, 2),
-        "pct_liquido": round(pct_liquido, 1),
-        "pct_impostos": round(pct_impostos, 1),
-    })
-
-
-@app.route("/api/rende-facil/ativar", methods=["POST"])
-def ativar_rende_facil():
-    body = request.get_json(silent=True) or {}
-    cliente_id = int(body.get("cliente_id") or 1)
-    agora = datetime.now().isoformat()
-    with get_db() as conn:
-        conn.execute(
-            "UPDATE clientes SET rende_facil_ativo = 1, faixa_atual = 1, data_ativacao = ? WHERE id = ?",
-            (agora, cliente_id),
-        )
-        conn.execute(
-            "INSERT INTO movimentacoes (cliente_id, data_label, descricao, tipo, valor) VALUES (?, ?, ?, ?, ?)",
-            (cliente_id, "Hoje", "Ativação BB Rende Fácil (Faixa 1 • 10% CDI)", "auto", 0.0),
-        )
-        conn.commit()
-        cliente = conn.execute("SELECT * FROM clientes WHERE id = ?", (cliente_id,)).fetchone()
-    return jsonify({"status": "ativado", "cliente": dict(cliente)})
-
-
-@app.route("/api/rende-facil/resetar/<int:cliente_id>", methods=["POST"])
-def resetar_cliente(cliente_id):
-    with get_db() as conn:
-        conn.execute(
-            "UPDATE clientes SET rende_facil_ativo = 0, faixa_atual = 1, data_ativacao = NULL WHERE id = ?",
-            (cliente_id,),
-        )
-        conn.commit()
-    return jsonify({"status": "resetado"})
-
-
-@app.route("/api/rende-facil/dashboard/<int:cliente_id>", methods=["GET"])
-def dashboard(cliente_id):
-    dias = int(request.args.get("dias", 30))
-    with get_db() as conn:
-        cliente = conn.execute("SELECT * FROM clientes WHERE id = ?", (cliente_id,)).fetchone()
-        if not cliente:
-            return jsonify({"erro": "Cliente não encontrado"}), 404
-        movs = conn.execute(
-            "SELECT id, data_label, descricao, tipo, valor FROM movimentacoes WHERE cliente_id = ? ORDER BY id DESC",
-            (cliente_id,),
-        ).fetchall()
-
-    regra = obter_faixa_cdi(dias)
-    saldo = cliente["saldo_disponivel"]
-    taxa_efetiva = CDI_ANUAL * (regra["pct_cdi"] / 100.0)
-    bruto = saldo * ((1 + taxa_efetiva) ** (dias / 365.0) - 1)
-    iof = bruto * (regra["iof_pct"] / 100.0)
-    ir = (bruto - iof) * (regra["ir_pct"] / 100.0)
-    liquido = bruto - iof - ir
-
-    curvas_svg = {
-        15: {"curva": "M 0,75 Q 100,70 150,55 T 300,25", "area": "M 0,75 Q 100,70 150,55 T 300,25 L 300,80 L 0,80 Z", "inicio": "Há 15 dias"},
-        30: {"curva": "M 0,70 Q 75,60 150,40 T 300,10", "area": "M 0,70 Q 75,60 150,40 T 300,10 L 300,80 L 0,80 Z", "inicio": "Há 30 dias"},
-        180: {"curva": "M 0,75 Q 100,45 200,20 T 300,5", "area": "M 0,75 Q 100,45 200,20 T 300,5 L 300,80 L 0,80 Z", "inicio": "Há 6 meses"},
-        365: {"curva": "M 0,78 Q 120,50 220,15 T 300,2", "area": "M 0,78 Q 120,50 220,15 T 300,2 L 300,80 L 0,80 Z", "inicio": "Há 1 ano"},
-    }
-    grafico = curvas_svg.get(dias, curvas_svg[30])
-
-    return jsonify({
-        "cliente_nome": cliente["nome"],
-        "rende_facil_ativo": bool(cliente["rende_facil_ativo"]),
-        "dias": dias,
-        "faixa_atual": regra["faixa"],
-        "faixa_nome": regra["nome"],
-        "pct_cdi": regra["pct_cdi"],
-        "rendimento_bruto": round(bruto, 2),
-        "ir_valor": round(ir, 2),
-        "ir_pct": regra["ir_pct"],
-        "iof_valor": round(iof, 2),
-        "rendimento_liquido": round(liquido, 2),
-        "grafico": grafico,
-        "movimentacoes": [dict(m) for m in movs],
-    })
-
-
-@app.route("/api/eventos", methods=["POST"])
-def registrar_evento():
-    data = request.get_json(silent=True) or {}
-    with get_db() as conn:
-        conn.execute(
-            """
-            INSERT INTO eventos_telemetria (
-                session_id, modo, participante, timestamp,
-                tela_atual, duracao_na_tela_ms, tipo, payload
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                data.get("session_id", "sem_sessao"),
-                data.get("modo", "teste"),
-                data.get("participante", "P01"),
-                data.get("timestamp", datetime.now().isoformat()),
-                data.get("tela_atual", ""),
-                int(data.get("duracao_na_tela_ms") or 0),
-                data.get("tipo", "evento"),
-                json.dumps(data.get("payload", {}), ensure_ascii=False),
-            ),
-        )
-        conn.commit()
-    return jsonify({"status": "gravado"}), 201
-
-
-init_db()
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+            <div style="background: #
