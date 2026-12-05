@@ -451,4 +451,49 @@
 
             <div style="font-size: 18px; font-weight: bold; color: #002D4B; margin-bottom: 10px;">Conta corrente</div>
 
-            <div style="background: #
+            <div style="background: #0038A8; color: white; padding: 18px; border-radius: 16px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,56,168,0.2);">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 12px; opacity: 0.9;">Saldo disponível</span>
+                    <span style="font-size: 14px; cursor: pointer;">👁️</span>
+                </div>
+                <h1 id="home-saldo" style="margin: 6px 0; font-size: 26px;">R$ 5.236,18</h1>
+                <p style="margin: 0 0 16px; font-size: 11px; opacity: 0.8;">Atualizado agora</p>
+
+                <div style="display: flex; gap: 8px; justify-content: space-between;">
+                    <div style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px;">
+                        <div style="font-size: 16px; margin-bottom: 2px;">⚡</div>
+                        Fazer Pix
+                    </div>
+                    <div style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px;">
+                        <div style="font-size: 16px; margin-bottom: 2px;">📄</div>
+                        Pagar
+                    </div>
+                    <div style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px;">
+                        <div style="font-size: 16px; margin-bottom: 2px;">↗️</div>
+                        Transferir
+                    </div>
+                </div>
+            </div>
+
+            <!-- Banner de Captação (Ocultado automaticamente após ativação do produto) -->
+            <div id="banner-captacao-home" onclick="clicarBannerHome()" style="background: #FFEF00; padding: 14px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); cursor: pointer; margin-bottom: 14px; color: #002D4B;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                    <span style="font-size: 15px;">✨</span>
+                    <h3 style="margin: 0; font-size: 13px; color: #002D4B; font-weight: bold;">Faça seu saldo render</h3>
+                </div>
+                <p style="margin: 0; font-size: 12px; color: #111;">Conheça o BB Rende Fácil e faça seu dinheiro render automaticamente.</p>
+            </div>
+
+            <!-- Indicador de Produto Ativo (Aparece no lugar do banner após a adesão) -->
+            <div id="card-produto-ativo-home" onclick="mudarTela('tela-dashboard', 'atalho_home_ativo')" style="display: none; background: #eff6ff; border: 1px solid #bfdbfe; padding: 12px 14px; border-radius: 12px; cursor: pointer; margin-bottom: 14px; color: #002D4B;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-size: 12px; font-weight: bold; color: #0038A8;">📈 BB Rende Fácil Ativo</div>
+                        <div id="home-faixa-ativa-lbl" style="font-size: 11px; color: #334155; margin-top: 2px;">Faixa 1 • 10% do CDI (evolução progressiva)</div>
+                    </div>
+                    <span style="font-size: 11px; font-weight: bold; color: #0038A8;">Ver &gt;</span>
+                </div>
+            </div>
+
+            <div style="font-size: 13px; color: #666; margin-bottom: 8px;">MOVIMENTAÇÕES</div>
+            <div style="background: white; padding: 14px; border-radius:
