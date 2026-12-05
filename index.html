@@ -153,6 +153,18 @@
         .btn-bb:hover {
             background: #e5d600;
         }
+        .btn-secondary {
+            width: 100%;
+            background: #e2e8f0;
+            border: none;
+            padding: 12px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            color: #1e293b;
+            font-size: 13px;
+            text-align: center;
+        }
         input, select {
             width: 100%;
             padding: 10px;
@@ -168,11 +180,12 @@
             border: 1px solid #d8e0ea;
             border-radius: 10px;
             padding: 6px 10px;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
             gap: 6px;
             box-shadow: 0 2px 6px rgba(0,0,0,0.03);
         }
         .search-box input {
+            flex: 1;
             border: none;
             margin: 0;
             padding: 4px;
@@ -376,6 +389,24 @@
             font-weight: bold;
             cursor: pointer;
         }
+        .card-box {
+            background: white;
+            padding: 14px;
+            border-radius: 12px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+            margin-bottom: 12px;
+        }
+        .mov-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 12px;
+        }
+        .mov-item:last-child {
+            border-bottom: none;
+        }
     </style>
 </head>
 <body>
@@ -383,7 +414,7 @@
     <button type="button" id="btn-toggle-moderador" class="mod-fab" onclick="alternarModoModerador()" title="Exibir ou ocultar controles de teste">🔧 Moderador</button>
 
     <div id="barra-telemetria" class="telemetry-bar moderator-hidden">
-        <span><span id="api-status-dot" class="status-dot"></span> <strong id="api-status-txt">Local</strong></span>
+        <span><span id="api-status-dot" class="status-dot"></span> <strong id="api-status-txt">Local (Fallback)</strong></span>
         <label>Modo:
             <select id="select-modo" onchange="atualizarConfigSessao()">
                 <option value="teste" selected>Teste Real</option>
@@ -415,16 +446,16 @@
                 <div style="background: #FFEF00; width: 40px; height: 30px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #002D4B; border-radius: 4px; margin-bottom: 15px;">BB</div>
                 <h2 style="margin-top:0; color: #002D4B; font-size: 20px;">Olá, vamos começar</h2>
                 <p style="font-size: 12px; color: #666; margin-bottom: 16px;">Digite seus dados para acessar sua conta.</p>
-                
+
                 <label style="font-size: 12px; font-weight: bold; color: #444;">Agência</label>
                 <input type="text" id="login-agencia" value="1234">
-                
+
                 <label style="font-size: 12px; font-weight: bold; color: #444;">Conta</label>
                 <input type="text" id="login-conta" value="56789-0">
-                
+
                 <label style="font-size: 12px; font-weight: bold; color: #444;">Senha de 8 dígitos</label>
                 <input type="password" value="12345678">
-                
+
                 <button type="button" id="btn-acessar-conta" onclick="fazerLogin()" class="btn-bb" style="margin-top: 8px;">Acessar minha conta</button>
             </div>
         </div>
@@ -454,21 +485,21 @@
             <div style="background: #0038A8; color: white; padding: 18px; border-radius: 16px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,56,168,0.2);">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span style="font-size: 12px; opacity: 0.9;">Saldo disponível</span>
-                    <span style="font-size: 14px; cursor: pointer;">👁️</span>
+                    <span id="btn-toggle-saldo" onclick="alternarSaldo()" style="font-size: 14px; cursor: pointer;">👁️</span>
                 </div>
                 <h1 id="home-saldo" style="margin: 6px 0; font-size: 26px;">R$ 5.236,18</h1>
                 <p style="margin: 0 0 16px; font-size: 11px; opacity: 0.8;">Atualizado agora</p>
 
                 <div style="display: flex; gap: 8px; justify-content: space-between;">
-                    <div style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px;">
+                    <div onclick="registrarEvento('acao_rapida_pix')" style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px; cursor: pointer;">
                         <div style="font-size: 16px; margin-bottom: 2px;">⚡</div>
                         Fazer Pix
                     </div>
-                    <div style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px;">
+                    <div onclick="registrarEvento('acao_rapida_pagar')" style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px; cursor: pointer;">
                         <div style="font-size: 16px; margin-bottom: 2px;">📄</div>
                         Pagar
                     </div>
-                    <div style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px;">
+                    <div onclick="registrarEvento('acao_rapida_transferir')" style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px; cursor: pointer;">
                         <div style="font-size: 16px; margin-bottom: 2px;">↗️</div>
                         Transferir
                     </div>
@@ -496,4 +527,499 @@
             </div>
 
             <div style="font-size: 13px; color: #666; margin-bottom: 8px;">MOVIMENTAÇÕES</div>
-            <div style="background: white; padding: 14px; border-radius:
+            <div class="card-box">
+                <div class="mov-item">
+                    <div>
+                        <strong>Supermercado Bairro</strong>
+                        <div style="font-size: 10px; color: #64748b;">Hoje • Débito</div>
+                    </div>
+                    <strong style="color: #dc2626;">- R$ 148,90</strong>
+                </div>
+                <div class="mov-item">
+                    <div>
+                        <strong>Transferência Recebida</strong>
+                        <div style="font-size: 10px; color: #64748b;">Ontem • Pix</div>
+                    </div>
+                    <strong style="color: #16a34a;">+ R$ 1.200,00</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA 3: OFERTA & SIMULADOR -->
+        <div id="tela-oferta" class="screen" style="padding: 16px; background-color: #F4F6F9;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                <button type="button" onclick="mudarTela('tela-home', 'voltar_oferta')" class="toggle-btn">&lt; Voltar</button>
+                <span style="font-size: 13px; font-weight: bold; color: #002D4B;">BB Rende Fácil</span>
+                <button type="button" onclick="abrirCarrossel()" class="toggle-btn">Como funciona</button>
+            </div>
+
+            <div style="background: #0038A8; color: white; padding: 16px; border-radius: 14px; margin-bottom: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <strong style="font-size: 14px;">Rendimento progressivo no saldo</strong>
+                    <button type="button" class="info-btn" onclick="alternarInfoBox()" title="Mais detalhes">i</button>
+                </div>
+                <p style="font-size: 12px; margin: 6px 0 0; opacity: 0.92;">Seu dinheiro fica disponível na conta e evolui de faixa conforme o tempo de permanência.</p>
+                <div id="info-box-oferta" class="info-box">
+                    Liquidez imediata para uso no dia a dia. Quanto mais tempo o saldo permanece na faixa, maior o percentual do CDI aplicado.
+                </div>
+            </div>
+
+            <div class="card-box">
+                <label style="font-size: 12px; font-weight: bold; color: #002D4B;">Valor para simular (R$)</label>
+                <input type="number" id="input-valor-simulacao" value="5236.18" min="10" step="10" oninput="atualizarSimulacao()">
+
+                <label style="font-size: 12px; font-weight: bold; color: #002D4B;">Tempo de permanência</label>
+                <select id="select-tempo-simulacao" onchange="atualizarSimulacao()">
+                    <option value="1">1 mês (Faixa 1 • 10% CDI)</option>
+                    <option value="3">3 meses (Faixa 2 • 40% CDI)</option>
+                    <option value="6">6 meses (Faixa 3 • 70% CDI)</option>
+                    <option value="12">12 meses (Faixa 4 • 100% CDI)</option>
+                </select>
+
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-top: 6px;">
+                    <div style="font-size: 11px; color: #64748b;">Rendimento estimado no período</div>
+                    <div id="sim-rendimento-valor" style="font-size: 20px; font-weight: bold; color: #0038A8; margin: 2px 0;">+ R$ 4,56</div>
+                    <div id="sim-detalhe-faixa" style="font-size: 11px; color: #334155;">Faixa 1 • 10% do CDI (CDI ref. simulada: 10,45% a.a.)</div>
+                </div>
+            </div>
+
+            <button type="button" id="btn-ativar-rende-facil" onclick="ativarRendeFacil()" class="btn-bb">Ativar BB Rende Fácil</button>
+        </div>
+
+        <!-- TELA 4: SUCESSO -->
+        <div id="tela-sucesso" class="screen" style="padding: 20px; background: #F4F6F9; justify-content: center;">
+            <div class="card-box" style="text-align: center; padding: 24px 18px;">
+                <div style="width: 48px; height: 48px; border-radius: 50%; background: #dcfce7; color: #15803d; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 10px;">✓</div>
+                <h2 style="margin: 0 0 6px; color: #002D4B; font-size: 18px;">BB Rende Fácil ativado!</h2>
+                <p id="sucesso-resumo" style="font-size: 12px; color: #475569; margin-bottom: 18px;">Seu saldo agora conta com rendimento progressivo na conta corrente.</p>
+                <button type="button" onclick="mudarTela('tela-dashboard', 'sucesso_para_dashboard')" class="btn-bb" style="margin-bottom: 10px;">Acompanhar no Dashboard</button>
+                <button type="button" onclick="mudarTela('tela-home', 'sucesso_para_home')" class="btn-secondary">Voltar para a Home</button>
+            </div>
+        </div>
+
+        <!-- TELA 5: DASHBOARD & FAIXAS -->
+        <div id="tela-dashboard" class="screen" style="padding: 16px; background-color: #F4F6F9;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                <button type="button" onclick="mudarTela('tela-home', 'voltar_dashboard')" class="toggle-btn">&lt; Home</button>
+                <span style="font-size: 13px; font-weight: bold; color: #002D4B;">Painel BB Rende Fácil</span>
+                <button type="button" onclick="mudarTela('tela-oferta', 'dashboard_para_simulador')" class="toggle-btn">Simular</button>
+            </div>
+
+            <div style="background: #0038A8; color: white; padding: 16px; border-radius: 14px; margin-bottom: 12px;">
+                <div style="font-size: 11px; opacity: 0.85;">Saldo monitorado</div>
+                <div id="dash-saldo" style="font-size: 22px; font-weight: bold; margin: 4px 0;">R$ 5.236,18</div>
+                <div id="dash-faixa-atual" style="font-size: 12px; color: #FFEF00; font-weight: bold;">Faixa atual: Faixa 1 (10% do CDI)</div>
+            </div>
+
+            <div class="card-box">
+                <div style="font-size: 12px; font-weight: bold; color: #002D4B; margin-bottom: 8px;">Evolução progressiva por faixa</div>
+                <div id="lista-faixas"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CARROSSEL -->
+    <div id="modal-carrossel" class="carousel-overlay" onclick="if(event.target === this) fecharCarrossel()">
+        <div class="carousel-modal">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <strong style="font-size: 14px; color: #002D4B;">Como funciona o BB Rende Fácil</strong>
+                <button type="button" onclick="fecharCarrossel()" style="background: none; border: none; font-size: 16px; cursor: pointer;">✕</button>
+            </div>
+            <div id="carrossel-conteudo" class="carousel-card"></div>
+            <div id="carrossel-dots" class="carousel-dots"></div>
+            <div style="display: flex; gap: 8px;">
+                <button type="button" onclick="mudarSlideCarrossel(-1)" class="btn-secondary">Anterior</button>
+                <button type="button" onclick="mudarSlideCarrossel(1)" class="btn-bb" style="padding: 10px; font-size: 13px;">Próximo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL RESULTADOS / TELEMETRIA -->
+    <div id="modal-resultados" class="carousel-overlay" onclick="if(event.target === this) fecharPainelResultados()">
+        <div class="results-modal">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="margin: 0; color: #002D4B;">Resultados e Eventos da Sessão</h3>
+                <button type="button" onclick="fecharPainelResultados()" style="background: none; border: none; font-size: 18px; cursor: pointer;">✕</button>
+            </div>
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-label">Sessão Atual</div>
+                    <div id="kpi-sessao" class="kpi-value" style="font-size: 13px;">-</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Total de Eventos</div>
+                    <div id="kpi-total-eventos" class="kpi-value">0</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Status Produto</div>
+                    <div id="kpi-status-produto" class="kpi-value" style="font-size: 14px;">Inativo</div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+                <button type="button" onclick="baixarCSVLocal()" class="toggle-btn">Baixar CSV</button>
+                <button type="button" onclick="limparEventosLocal()" class="toggle-btn">Limpar eventos locais</button>
+            </div>
+            <div style="overflow-x: auto;">
+                <table class="results-table">
+                    <thead>
+                        <tr>
+                            <th>Hora</th>
+                            <th>Participante</th>
+                            <th>Modo</th>
+                            <th>Evento</th>
+                            <th>Detalhes</th>
+                        </tr>
+                    </thead>
+                    <tbody id="corpo-tabela-resultados"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'bb_rende_facil_eventos_v1';
+        const CDI_ANUAL_SIMULADO = 0.1045;
+        const FAIXAS = [
+            { id: 1, nome: 'Faixa 1', meses: 1, cdiPct: 0.10, desc: 'Até 30 dias • Liquidez imediata' },
+            { id: 2, nome: 'Faixa 2', meses: 3, cdiPct: 0.40, desc: 'A partir de 2-3 meses de permanência' },
+            { id: 3, nome: 'Faixa 3', meses: 6, cdiPct: 0.70, desc: 'A partir de 6 meses de permanência' },
+            { id: 4, nome: 'Faixa 4', meses: 12, cdiPct: 1.00, desc: 'A partir de 12 meses • 100% do CDI' }
+        ];
+        const SLIDES_CARROSSEL = [
+            { titulo: '1. Rendimento automático', texto: 'Seu saldo na conta corrente passa a render sem precisar travar o dinheiro em aplicações complexas.' },
+            { titulo: '2. Evolução por faixas', texto: 'O percentual do CDI cresce conforme o tempo em que o valor permanece na faixa.' },
+            { titulo: '3. Disponível quando precisar', texto: 'Você mantém a movimentação do dia a dia com clareza total sobre a faixa atual.' }
+        ];
+
+        const estado = {
+            sessaoId: gerarSessaoId(),
+            modo: 'teste',
+            participante: 'P01',
+            saldo: 5236.18,
+            saldoOculto: false,
+            produtoAtivo: false,
+            faixaAtualId: 1,
+            slideAtual: 0,
+            eventos: []
+        };
+
+        function gerarSessaoId() {
+            return 'S-' + Date.now().toString(36).toUpperCase();
+        }
+
+        function formatarMoeda(valor) {
+            return Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function carregarEventosLocais() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                estado.eventos = raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                estado.eventos = [];
+            }
+            atualizarContadorEventos();
+        }
+
+        function salvarEventosLocais() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(estado.eventos));
+            } catch (e) {
+                // Ignora erro de quota em navegação restrita
+            }
+            atualizarContadorEventos();
+        }
+
+        function atualizarContadorEventos() {
+            const el = document.getElementById('contador-eventos');
+            if (el) el.textContent = String(estado.eventos.length);
+        }
+
+        function registrarEvento(nomeEvento, detalhes = '') {
+            const agora = new Date();
+            const registro = {
+                timestamp: agora.toISOString(),
+                hora: agora.toLocaleTimeString('pt-BR'),
+                sessao: estado.sessaoId,
+                participante: estado.participante || 'P01',
+                modo: estado.modo || 'teste',
+                evento: nomeEvento,
+                detalhes: typeof detalhes === 'string' ? detalhes : JSON.stringify(detalhes)
+            };
+            estado.eventos.push(registro);
+            salvarEventosLocais();
+        }
+
+        function alternarModoModerador() {
+            const ids = ['barra-telemetria', 'barra-atalhos-topo'];
+            ids.forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('moderator-hidden');
+            });
+            registrarEvento('toggle_moderador');
+        }
+
+        function atualizarConfigSessao() {
+            const selModo = document.getElementById('select-modo');
+            const inpPart = document.getElementById('input-participante');
+            if (selModo) estado.modo = selModo.value;
+            if (inpPart) estado.participante = inpPart.value.trim() || 'P01';
+            registrarEvento('config_sessao_atualizada', { modo: estado.modo, participante: estado.participante });
+        }
+
+        function novaSessao() {
+            estado.sessaoId = gerarSessaoId();
+            estado.produtoAtivo = false;
+            estado.faixaAtualId = 1;
+            atualizarUIProdutoAtivo();
+            mudarTela('tela-login', 'nova_sessao');
+            registrarEvento('nova_sessao', { sessao: estado.sessaoId });
+        }
+
+        function mudarTela(idTela, origem = 'navegacao') {
+            const telas = document.querySelectorAll('.screen');
+            telas.forEach((t) => t.classList.remove('active'));
+            const destino = document.getElementById(idTela);
+            if (destino) {
+                destino.classList.add('active');
+                destino.scrollTop = 0;
+            }
+            if (idTela === 'tela-oferta') {
+                atualizarSimulacao();
+            } else if (idTela === 'tela-dashboard') {
+                renderizarDashboard();
+            }
+            registrarEvento('mudar_tela', { destino: idTela, origem });
+        }
+
+        function fazerLogin() {
+            const agencia = (document.getElementById('login-agencia')?.value || '1234').trim();
+            const conta = (document.getElementById('login-conta')?.value || '56789-0').trim();
+            const badge = document.getElementById('home-conta-badge');
+            if (badge) badge.textContent = `Ag. ${agencia} • Cc. ${conta}`;
+            registrarEvento('login_sucesso', { agencia, conta });
+            mudarTela('tela-home', 'login');
+        }
+
+        function alternarSaldo() {
+            estado.saldoOculto = !estado.saldoOculto;
+            const el = document.getElementById('home-saldo');
+            if (el) {
+                el.textContent = estado.saldoOculto ? 'R$ ••••••' : formatarMoeda(estado.saldo);
+            }
+            registrarEvento('toggle_saldo', { oculto: estado.saldoOculto });
+        }
+
+        function clicarBannerHome() {
+            registrarEvento('clique_banner_home');
+            mudarTela('tela-oferta', 'banner_home');
+        }
+
+        function buscarInteligente(forcarNavegacao) {
+            const input = document.getElementById('home-busca');
+            const feedback = document.getElementById('busca-feedback');
+            const termo = (input?.value || '').trim().toLowerCase();
+
+            if (!termo) {
+                if (feedback) feedback.style.display = 'none';
+                return;
+            }
+
+            const palavrasChave = ['render', 'rende', 'facil', 'fácil', 'poupar', 'cdi', 'rendimento'];
+            const match = palavrasChave.some((p) => termo.includes(p));
+
+            if (match) {
+                if (feedback) {
+                    feedback.style.display = 'block';
+                    feedback.textContent = 'Encontramos o BB Rende Fácil. Abrindo detalhes...';
+                }
+                registrarEvento('busca_match', { termo, forcarNavegacao });
+                if (forcarNavegacao || termo.includes('rende')) {
+                    setTimeout(() => mudarTela('tela-oferta', 'busca_inteligente'), 250);
+                }
+            } else if (forcarNavegacao) {
+                if (feedback) {
+                    feedback.style.display = 'block';
+                    feedback.textContent = 'Dica: tente buscar por "render", "poupar" ou "rende fácil".';
+                }
+                registrarEvento('busca_sem_match', { termo });
+            }
+        }
+
+        function obterFaixaPorMeses(meses) {
+            const m = Number(meses) || 1;
+            if (m >= 12) return FAIXAS[3];
+            if (m >= 6) return FAIXAS[2];
+            if (m >= 3) return FAIXAS[1];
+            return FAIXAS[0];
+        }
+
+        function atualizarSimulacao() {
+            const valorInput = parseFloat(document.getElementById('input-valor-simulacao')?.value || '0');
+            const meses = parseInt(document.getElementById('select-tempo-simulacao')?.value || '1', 10);
+            const valor = Number.isFinite(valorInput) && valorInput > 0 ? valorInput : 0;
+            const faixa = obterFaixaPorMeses(meses);
+
+            const taxaAnualEfetiva = CDI_ANUAL_SIMULADO * faixa.cdiPct;
+            const rendimentoEstimado = valor * (Math.pow(1 + taxaAnualEfetiva, meses / 12) - 1);
+
+            const elValor = document.getElementById('sim-rendimento-valor');
+            const elDetalhe = document.getElementById('sim-detalhe-faixa');
+            if (elValor) elValor.textContent = '+ ' + formatarMoeda(rendimentoEstimado);
+            if (elDetalhe) {
+                elDetalhe.textContent = `${faixa.nome} • ${Math.round(faixa.cdiPct * 100)}% do CDI (${meses} ${meses === 1 ? 'mês' : 'meses'})`;
+            }
+            estado.faixaAtualId = faixa.id;
+        }
+
+        function alternarInfoBox() {
+            const box = document.getElementById('info-box-oferta');
+            if (box) box.classList.toggle('active');
+            registrarEvento('toggle_info_oferta');
+        }
+
+        function ativarRendeFacil() {
+            atualizarSimulacao();
+            estado.produtoAtivo = true;
+            atualizarUIProdutoAtivo();
+
+            const resumo = document.getElementById('sucesso-resumo');
+            const faixa = FAIXAS.find((f) => f.id === estado.faixaAtualId) || FAIXAS[0];
+            if (resumo) {
+                resumo.textContent = `Ativo na ${faixa.nome} (${Math.round(faixa.cdiPct * 100)}% do CDI) para o saldo de ${formatarMoeda(estado.saldo)}.`;
+            }
+
+            registrarEvento('ativar_rende_facil', { faixa: faixa.nome, saldo: estado.saldo });
+            mudarTela('tela-sucesso', 'ativacao');
+        }
+
+        function atualizarUIProdutoAtivo() {
+            const banner = document.getElementById('banner-captacao-home');
+            const cardAtivo = document.getElementById('card-produto-ativo-home');
+            const lbl = document.getElementById('home-faixa-ativa-lbl');
+            const faixa = FAIXAS.find((f) => f.id === estado.faixaAtualId) || FAIXAS[0];
+
+            if (banner) banner.style.display = estado.produtoAtivo ? 'none' : 'block';
+            if (cardAtivo) cardAtivo.style.display = estado.produtoAtivo ? 'block' : 'none';
+            if (lbl) lbl.textContent = `${faixa.nome} • ${Math.round(faixa.cdiPct * 100)}% do CDI (evolução progressiva)`;
+        }
+
+        function renderizarDashboard() {
+            const saldoEl = document.getElementById('dash-saldo');
+            const atualEl = document.getElementById('dash-faixa-atual');
+            const listaEl = document.getElementById('lista-faixas');
+            const faixaAtual = FAIXAS.find((f) => f.id === estado.faixaAtualId) || FAIXAS[0];
+
+            if (saldoEl) saldoEl.textContent = formatarMoeda(estado.saldo);
+            if (atualEl) {
+                const statusTxt = estado.produtoAtivo ? 'Ativo' : 'Simulação inicial';
+                atualEl.textContent = `${statusTxt} • ${faixaAtual.nome} (${Math.round(faixaAtual.cdiPct * 100)}% do CDI)`;
+            }
+
+            if (listaEl) {
+                listaEl.innerHTML = FAIXAS.map((f) => {
+                    const isAtual = f.id === faixaAtual.id;
+                    const pctBarra = Math.round(f.cdiPct * 100);
+                    return `
+                        <div class="tier-row ${isAtual ? 'current-tier' : ''}">
+                            <div class="tier-header">
+                                <span>
+                                    <strong>${f.nome}</strong> (${pctBarra}% CDI)
+                                    ${isAtual ? '<span class="tier-badge-now">ATUAL</span>' : ''}
+                                </span>
+                                <span style="color: #64748b;">${f.desc}</span>
+                            </div>
+                            <div class="tier-track">
+                                <div class="tier-fill" style="width: ${pctBarra}%;"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function abrirCarrossel() {
+            estado.slideAtual = 0;
+            renderizarSlideCarrossel();
+            document.getElementById('modal-carrossel')?.classList.add('active');
+            registrarEvento('abrir_carrossel');
+        }
+
+        function fecharCarrossel() {
+            document.getElementById('modal-carrossel')?.classList.remove('active');
+        }
+
+        function mudarSlideCarrossel(delta) {
+            const total = SLIDES_CARROSSEL.length;
+            estado.slideAtual = (estado.slideAtual + delta + total) % total;
+            renderizarSlideCarrossel();
+            registrarEvento('slide_carrossel', { slide: estado.slideAtual + 1 });
+        }
+
+        function renderizarSlideCarrossel() {
+            const slide = SLIDES_CARROSSEL[estado.slideAtual] || SLIDES_CARROSSEL[0];
+            const conteudo = document.getElementById('carrossel-conteudo');
+            const dots = document.getElementById('carrossel-dots');
+
+            if (conteudo) {
+                conteudo.innerHTML = `<h4 style="margin: 0 0 8px; color: #002D4B;">${slide.titulo}</h4><p style="margin: 0; font-size: 12px; color: #334155; line-height: 1.45;">${slide.texto}</p>`;
+            }
+            if (dots) {
+                dots.innerHTML = SLIDES_CARROSSEL.map((_, idx) =>
+                    `<button type="button" class="carousel-dot ${idx === estado.slideAtual ? 'active' : ''}" onclick="estado.slideAtual=${idx}; renderizarSlideCarrossel();"></button>`
+                ).join('');
+            }
+        }
+
+        function abrirPainelResultados() {
+            document.getElementById('kpi-sessao').textContent = estado.sessaoId;
+            document.getElementById('kpi-total-eventos').textContent = String(estado.eventos.length);
+            document.getElementById('kpi-status-produto').textContent = estado.produtoAtivo ? 'Ativo' : 'Inativo';
+
+            const tbody = document.getElementById('corpo-tabela-resultados');
+            if (tbody) {
+                tbody.innerHTML = estado.eventos.slice().reverse().map((ev) => `
+                    <tr>
+                        <td>${ev.hora}</td>
+                        <td>${ev.participante}</td>
+                        <td>${ev.modo}</td>
+                        <td><strong>${ev.evento}</strong></td>
+                        <td>${ev.detalhes}</td>
+                    </tr>
+                `).join('');
+            }
+            document.getElementById('modal-resultados')?.classList.add('active');
+        }
+
+        function fecharPainelResultados() {
+            document.getElementById('modal-resultados')?.classList.remove('active');
+        }
+
+        function limparEventosLocal() {
+            estado.eventos = [];
+            salvarEventosLocais();
+            abrirPainelResultados();
+        }
+
+        function baixarCSVLocal() {
+            const cabecalho = ['timestamp', 'hora', 'sessao', 'participante', 'modo', 'evento', 'detalhes'];
+            const linhas = estado.eventos.map((ev) =>
+                cabecalho.map((col) => `"${String(ev[col] ?? '').replace(/"/g, '""')}"`).join(',')
+            );
+            const csv = [cabecalho.join(','), ...linhas].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `bb-rende-facil-${estado.sessaoId}.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+
+        carregarEventosLocais();
+        atualizarSimulacao();
+        registrarEvento('sessao_iniciada', { sessao: estado.sessaoId });
+    </script>
+</body>
+</html>
+
