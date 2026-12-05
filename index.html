@@ -1,4 +1,1407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banco do Brasil - BB Rende Fácil (Dinâmico com API + Fallback)</title>
+    <style>
+        :root {
+            --bb-blue: #0038A8;
+            --bb-dark-blue: #002D4B;
+            --bb-yellow: #FFEF00;
+            --bg-color: #F4F6F9;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #e4e9f0;
+            margin: 0;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .telemetry-bar {
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .telemetry-bar select, .telemetry-bar input {
+            width: auto;
+            margin: 0;
+            padding: 3px 6px;
+            font-size: 11px;
+            border-radius: 5px;
+            border: 1px solid #475569;
+            background: #1e293b;
+            color: white;
+        }
+        .telemetry-bar button {
+            background: #334155;
+            color: #f8fafc;
+            border: 1px solid #475569;
+            padding: 4px 8px;
+            border-radius: 5px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+        .telemetry-bar button:hover {
+            background: #475569;
+        }
+        .telemetry-bar button.btn-results {
+            background: #2563eb;
+            border-color: #3b82f6;
+            font-weight: bold;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            background: #f59e0b;
+        }
+        .status-dot.online {
+            background: #22c55e;
+        }
+        .moderator-hidden {
+            display: none !important;
+        }
+        .mod-fab {
+            position: fixed;
+            bottom: 12px;
+            right: 12px;
+            background: rgba(15, 23, 42, 0.75);
+            color: #e2e8f0;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 999px;
+            padding: 6px 11px;
+            font-size: 10px;
+            cursor: pointer;
+            z-index: 60;
+            backdrop-filter: blur(4px);
+        }
+        .mod-fab:hover {
+            background: #0f172a;
+            color: #FFEF00;
+        }
+        .top-nav {
+            background: var(--bb-dark-blue);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .top-nav button {
+            background: var(--bb-yellow);
+            border: none;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #002D4B;
+        }
+        .phone-container {
+            width: 380px;
+            height: 760px;
+            background-color: var(--bg-color);
+            border-radius: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            border: 10px solid #222;
+        }
+        .screen {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            overflow-y: auto;
+            background-color: var(--bg-color);
+            scroll-behavior: smooth;
+        }
+        .screen.active {
+            display: flex;
+        }
+        .btn-bb {
+            width: 100%;
+            background: var(--bb-yellow);
+            border: none;
+            padding: 14px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            color: #002D4B;
+            font-size: 15px;
+            text-align: center;
+        }
+        .btn-bb:hover {
+            background: #e5d600;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin: 6px 0 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+        .search-box {
+            display: flex;
+            align-items: center;
+            background: white;
+            border: 1px solid #d8e0ea;
+            border-radius: 10px;
+            padding: 6px 10px;
+            margin-bottom: 12px;
+            gap: 6px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+        }
+        .search-box input {
+            border: none;
+            margin: 0;
+            padding: 4px;
+            font-size: 12px;
+            outline: none;
+            background: transparent;
+        }
+        .search-box button {
+            background: var(--bb-blue);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 5px 9px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .search-feedback {
+            font-size: 11px;
+            color: #b45309;
+            background: #fef3c7;
+            padding: 6px 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: none;
+        }
+        .carousel-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 20, 45, 0.65);
+            z-index: 50;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .carousel-overlay.active {
+            display: flex;
+        }
+        .carousel-modal {
+            width: 100%;
+            max-width: 340px;
+            background: white;
+            border-radius: 18px;
+            padding: 18px;
+            box-shadow: 0 14px 32px rgba(0,0,0,0.28);
+            color: #1e293b;
+        }
+        .carousel-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px;
+            min-height: 135px;
+            margin-bottom: 12px;
+        }
+        .carousel-dots {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        .carousel-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #cbd5e1;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+        }
+        .carousel-dot.active {
+            background: var(--bb-blue);
+            width: 20px;
+            border-radius: 6px;
+        }
+        .results-modal {
+            width: 100%;
+            max-width: 720px;
+            max-height: 86vh;
+            overflow-y: auto;
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 20px 45px rgba(0,0,0,0.32);
+            color: #1e293b;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .kpi-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px;
+        }
+        .kpi-card .kpi-label {
+            font-size: 11px;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+        .kpi-card .kpi-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--bb-dark-blue);
+        }
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-top: 8px;
+        }
+        .results-table th, .results-table td {
+            border-bottom: 1px solid #e2e8f0;
+            padding: 7px 8px;
+            text-align: left;
+        }
+        .results-table th {
+            background: #f1f5f9;
+            color: #334155;
+            font-weight: bold;
+        }
+        .info-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.45);
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 11px;
+            line-height: 16px;
+            text-align: center;
+            cursor: pointer;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .info-box {
+            display: none;
+            background: rgba(255,255,255,0.14);
+            border: 1px solid rgba(255,255,255,0.25);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 11px;
+            margin-top: 8px;
+            text-align: left;
+            line-height: 1.4;
+        }
+        .info-box.active {
+            display: block;
+        }
+        .tier-row {
+            margin-bottom: 8px;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+        .tier-row.current-tier {
+            background: #eff6ff;
+            border-color: #93c5fd;
+        }
+        .tier-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            margin-bottom: 3px;
+            align-items: center;
+        }
+        .tier-badge-now {
+            background: #0038A8;
+            color: #FFEF00;
+            font-size: 9px;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 999px;
+            margin-left: 4px;
+        }
+        .tier-track {
+            height: 7px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .tier-fill {
+            height: 100%;
+            background: var(--bb-blue);
+            border-radius: 999px;
+        }
+        .toggle-btn {
+            background: #eef2f7;
+            color: var(--bb-dark-blue);
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
 
+    <button type="button" id="btn-toggle-moderador" class="mod-fab" onclick="alternarModoModerador()" title="Exibir ou ocultar controles de teste">🔧 Moderador</button>
+
+    <div id="barra-telemetria" class="telemetry-bar moderator-hidden">
+        <span><span id="api-status-dot" class="status-dot"></span> <strong id="api-status-txt">Local</strong></span>
+        <label>Modo:
+            <select id="select-modo" onchange="atualizarConfigSessao()">
+                <option value="teste" selected>Teste Real</option>
+                <option value="demo">Demo</option>
+            </select>
+        </label>
+        <label>Participante:
+            <input type="text" id="input-participante" value="P01" style="width: 55px;" onchange="atualizarConfigSessao()">
+        </label>
+        <button type="button" onclick="novaSessao()">Nova sessão</button>
+        <button type="button" class="btn-results" onclick="abrirPainelResultados()">📊 Ver Resultados (<span id="contador-eventos">0</span>)</button>
+        <button type="button" onclick="baixarCSVLocal()">Exportar CSV</button>
+    </div>
+
+    <div id="barra-atalhos-topo" class="top-nav moderator-hidden">
+        <span>Ir para a tela:</span>
+        <button type="button" onclick="mudarTela('tela-login', 'atalho_topo')">1. Login</button>
+        <button type="button" onclick="mudarTela('tela-home', 'atalho_topo')">2. Home</button>
+        <button type="button" onclick="mudarTela('tela-oferta', 'atalho_topo')">3. Explicação & Simulador</button>
+        <button type="button" onclick="mudarTela('tela-sucesso', 'atalho_topo')">4. Sucesso</button>
+        <button type="button" onclick="mudarTela('tela-dashboard', 'atalho_topo')">5. Dashboard & Gráfico</button>
+    </div>
+
+    <div class="phone-container">
+
+        <!-- TELA 1: LOGIN -->
+        <div id="tela-login" class="screen active" style="background: linear-gradient(135deg, #0038A8, #002D4B); color: white; padding: 24px; justify-content: center;">
+            <div style="background: white; color: #333; padding: 24px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+                <div style="background: #FFEF00; width: 40px; height: 30px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #002D4B; border-radius: 4px; margin-bottom: 15px;">BB</div>
+                <h2 style="margin-top:0; color: #002D4B; font-size: 20px;">Olá, vamos começar</h2>
+                <p style="font-size: 12px; color: #666; margin-bottom: 16px;">Digite seus dados para acessar sua conta.</p>
+                
+                <label style="font-size: 12px; font-weight: bold; color: #444;">Agência</label>
+                <input type="text" id="login-agencia" value="1234">
+                
+                <label style="font-size: 12px; font-weight: bold; color: #444;">Conta</label>
+                <input type="text" id="login-conta" value="56789-0">
+                
+                <label style="font-size: 12px; font-weight: bold; color: #444;">Senha de 8 dígitos</label>
+                <input type="password" value="12345678">
+                
+                <button type="button" id="btn-acessar-conta" onclick="fazerLogin()" class="btn-bb" style="margin-top: 8px;">Acessar minha conta</button>
+            </div>
+        </div>
+
+        <!-- TELA 2: HOME -->
+        <div id="tela-home" class="screen" style="padding: 16px; background-color: #F4F6F9;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 13px; color: #333;">Olá, <strong id="home-cliente-nome">Lucas</strong></span>
+                <span id="home-conta-badge" style="font-size: 11px; background: #e2e8f0; padding: 3px 8px; border-radius: 10px; color: #555;">Ag. 1234 • Cc. 56789-0</span>
+            </div>
+
+            <div class="search-box">
+                <span>🔎</span>
+                <input
+                    type="text"
+                    id="home-busca"
+                    placeholder='Buscar "render", "poupar" ou "rende fácil"...'
+                    oninput="buscarInteligente(false)"
+                    onkeydown="if(event.key === 'Enter') buscarInteligente(true)"
+                >
+                <button type="button" onclick="buscarInteligente(true)">Buscar</button>
+            </div>
+            <div id="busca-feedback" class="search-feedback"></div>
+
+            <div style="font-size: 18px; font-weight: bold; color: #002D4B; margin-bottom: 10px;">Conta corrente</div>
+
+            <div style="background: #0038A8; color: white; padding: 18px; border-radius: 16px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,56,168,0.2);">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 12px; opacity: 0.9;">Saldo disponível</span>
+                    <span style="font-size: 14px; cursor: pointer;">👁️</span>
+                </div>
+                <h1 id="home-saldo" style="margin: 6px 0; font-size: 26px;">R$ 5.236,18</h1>
+                <p style="margin: 0 0 16px; font-size: 11px; opacity: 0.8;">Atualizado agora</p>
+
+                <div style="display: flex; gap: 8px; justify-content: space-between;">
+                    <div style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px;">
+                        <div style="font-size: 16px; margin-bottom: 2px;">⚡</div>
+                        Fazer Pix
+                    </div>
+                    <div style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px;">
+                        <div style="font-size: 16px; margin-bottom: 2px;">📄</div>
+                        Pagar
+                    </div>
+                    <div style="background: rgba(255,255,255,0.1); flex: 1; padding: 10px 6px; border-radius: 10px; text-align: center; font-size: 11px;">
+                        <div style="font-size: 16px; margin-bottom: 2px;">↗️</div>
+                        Transferir
+                    </div>
+                </div>
+            </div>
+
+            <!-- Banner de Captação (Ocultado automaticamente após ativação do produto) -->
+            <div id="banner-captacao-home" onclick="clicarBannerHome()" style="background: #FFEF00; padding: 14px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); cursor: pointer; margin-bottom: 14px; color: #002D4B;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                    <span style="font-size: 15px;">✨</span>
+                    <h3 style="margin: 0; font-size: 13px; color: #002D4B; font-weight: bold;">Faça seu saldo render</h3>
+                </div>
+                <p style="margin: 0; font-size: 12px; color: #111;">Conheça o BB Rende Fácil e faça seu dinheiro render automaticamente.</p>
+            </div>
+
+            <!-- Indicador de Produto Ativo (Aparece no lugar do banner após a adesão) -->
+            <div id="card-produto-ativo-home" onclick="mudarTela('tela-dashboard', 'atalho_home_ativo')" style="display: none; background: #eff6ff; border: 1px solid #bfdbfe; padding: 12px 14px; border-radius: 12px; cursor: pointer; margin-bottom: 14px; color: #002D4B;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-size: 12px; font-weight: bold; color: #0038A8;">📈 BB Rende Fácil Ativo</div>
+                        <div id="home-faixa-ativa-lbl" style="font-size: 11px; color: #334155; margin-top: 2px;">Faixa 1 • 10% do CDI (evolução progressiva)</div>
+                    </div>
+                    <span style="font-size: 11px; font-weight: bold; color: #0038A8;">Ver &gt;</span>
+                </div>
+            </div>
+
+            <div style="font-size: 13px; color: #666; margin-bottom: 8px;">MOVIMENTAÇÕES</div>
+            <div style="background: white; padding: 14px; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <strong style="font-size: 14px; color: #002D4B;">Seu extrato</strong>
+                    <span onclick="focarBuscaHome()" style="font-size: 12px; color: #0038A8; cursor: pointer;">🔍 📅</span>
+                </div>
+                <div style="display: flex; gap: 6px; font-size: 11px; overflow-x: auto; padding-bottom: 4px;">
+                    <span style="background: #002D4B; color: white; padding: 4px 10px; border-radius: 12px;">Tudo</span>
+                    <span style="background: #e2e8f0; color: #333; padding: 4px 10px; border-radius: 12px;">Entradas</span>
+                    <span style="background: #e2e8f0; color: #333; padding: 4px 10px; border-radius: 12px;">Saídas</span>
+                    <span style="background: #e2e8f0; color: #333; padding: 4px 10px; border-radius: 12px;">Filtros</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA 3: OFERTA E SIMULADOR -->
+        <div id="tela-oferta" class="screen" style="padding: 16px;">
+            <div style="display: flex; align-items: center; margin-bottom: 12px;">
+                <button type="button" onclick="mudarTela('tela-home', 'voltar_oferta')" style="background: none; border: none; font-size: 18px; cursor: pointer; color: #0038A8; padding: 0 8px 0 0;">&lt;</button>
+                <h3 style="color: #0038A8; margin: 0; font-size: 16px;">BB Rende Fácil</h3>
+            </div>
+
+            <div style="background: white; padding: 16px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                <h4 style="margin: 0 0 8px; color: #002D4B; font-size: 14px;">Dinheiro parado também pode render</h4>
+                <p style="font-size: 12px; color: #555; margin: 0 0 12px;">Seu saldo disponível é aplicado automaticamente para você usar quando precisar em Pix, pagamentos e transferências.</p>
+                <div style="font-size: 12px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                    <div style="margin-bottom: 4px;">📊 <strong>Rentabilidade progressiva:</strong> de 10% até 100% do CDI (inicia na Faixa 1)</div>
+                    <div style="margin-bottom: 4px;">🏷️ <strong>Sem tarifa:</strong> Taxa zero de administração e adesão</div>
+                    <div style="margin-bottom: 4px;">🛡️ <strong>Proteção do FGC:</strong> Garantia do Fundo Garantidor de Créditos nos termos vigentes</div>
+                    <div>🏛️ <strong>Tributos:</strong> IOF regressivo (primeiros 30 dias) e IR regressivo (15% a 22,5%).</div>
+                </div>
+            </div>
+
+            <div id="bloco-simulador" style="background: white; padding: 16px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                <h4 style="margin: 0 0 10px; color: #0038A8; font-size: 13px;">🧮 Simule seu rendimento por faixa</h4>
+                <label style="font-size: 11px; font-weight: bold; color: #555;">Valor a aplicar (R$):</label>
+                <input type="number" id="sim-valor" value="5000" oninput="calcularSimulacao(true)" style="margin-bottom: 8px;">
+                <label style="font-size: 11px; font-weight: bold; color: #555;">Prazo da aplicação (define a faixa do CDI):</label>
+                <select id="sim-prazo" onchange="calcularSimulacao(true)" style="margin-bottom: 12px;">
+                    <option value="30" selected>30 dias — Faixa 1 (10% CDI • IR 22,5%)</option>
+                    <option value="180">6 meses — Faixa 2 (40% CDI • IR 22,5%)</option>
+                    <option value="360">1 ano — Faixa 3 (70% CDI • IR 20%)</option>
+                    <option value="720">2 anos — Faixa 4 (90% CDI • IR 17,5%)</option>
+                    <option value="730">Acima de 2 anos — Faixa 5 (100% CDI • IR 15%)</option>
+                </select>
+                <div style="background: #eef2f7; padding: 12px; border-radius: 8px; font-size: 12px; margin-bottom: 12px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="color: #555;">Faixa aplicada:</span>
+                        <strong id="sim-faixa-nome" style="color: #0038A8;">Faixa 1 (10% do CDI)</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="color: #555;">Rendimento Bruto:</span>
+                        <strong id="sim-bruto">R$ 4,21</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="color: #555;">Impostos (IR + IOF):</span>
+                        <span id="sim-impostos" style="color: #c53030;">- R$ 0,95</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; border-top: 1px solid #cbd5e1; padding-top: 6px; margin-top: 4px;">
+                        <span style="font-weight: bold; color: #002D4B;">Líquido Estimado:</span>
+                        <strong id="res-liquido" style="color: #0038A8; font-size: 14px;">R$ 3,26</strong>
+                    </div>
+                </div>
+                <div style="font-size: 11px; font-weight: bold; color: #444; margin-bottom: 6px;">Composição do Ganho Bruto:</div>
+                <div style="display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: #e2e8f0; margin-bottom: 6px;">
+                    <div id="bar-liquido" style="background: #0038A8; width: 77.5%; transition: width 0.3s;"></div>
+                    <div id="bar-impostos" style="background: #e53e3e; width: 22.5%; transition: width 0.3s;"></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 10px; color: #666;">
+                    <span style="display: flex; align-items: center; gap: 4px;"><span style="width: 8px; height: 8px; background: #0038A8; display: inline-block; border-radius: 50%;"></span> Líquido (<span id="pct-liquido">77,5</span>%)</span>
+                    <span style="display: flex; align-items: center; gap: 4px;"><span style="width: 8px; height: 8px; background: #e53e3e; display: inline-block; border-radius: 50%;"></span> Impostos (<span id="pct-impostos">22,5</span>%)</span>
+                </div>
+            </div>
+
+            <button type="button" onclick="abrirCarrossel(0)" class="btn-bb">Conhecer e ativar</button>
+            <button type="button" onclick="clicarAgoraNao()" style="width: 100%; background: transparent; border: none; padding: 10px; color: #666; cursor: pointer; font-size: 12px; margin-top: 4px;">Agora não</button>
+        </div>
+
+        <!-- TELA 4: SUCESSO -->
+        <div id="tela-sucesso" class="screen" style="padding: 24px; text-align: center; justify-content: center; background: white;">
+            <div style="font-size: 50px; margin-bottom: 10px;">✨</div>
+            <h2 style="color: #0038A8; margin-top: 0; font-size: 22px;">Adesão Concluída!</h2>
+            <p style="font-size: 13px; color: #555; margin-bottom: 12px;">O BB Rende Fácil foi ativado com sucesso para sua conta, sem tarifa e com proteção do FGC.</p>
+            <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 10px; font-size: 12px; color: #002D4B; margin-bottom: 24px;">
+                Você inicia na <strong>Faixa 1 (10% do CDI)</strong> e sua rentabilidade evolui automaticamente conforme o tempo de permanência.
+            </div>
+            <button type="button" onclick="mudarTela('tela-dashboard', 'ver_meu_rendimento')" class="btn-bb">Ver meu rendimento</button>
+        </div>
+
+        <!-- TELA 5: DASHBOARD -->
+        <div id="tela-dashboard" class="screen" style="padding: 16px;">
+            <div style="display: flex; align-items: center; margin-bottom: 12px;">
+                <button type="button" onclick="mudarTela('tela-home', 'voltar_dashboard')" style="background: none; border: none; font-size: 18px; cursor: pointer; color: #0038A8; padding: 0 8px 0 0;">&lt;</button>
+                <h3 style="color: #0038A8; margin: 0; font-size: 16px;">Evolução do Rendimento</h3>
+            </div>
+
+            <div style="display: flex; gap: 6px; margin-bottom: 12px;">
+                <button type="button" onclick="mudarPeriodo(15)" id="btn-15d" style="flex:1; padding: 6px; font-size: 11px; border: 1px solid #ccc; background: white; border-radius: 6px; cursor: pointer;">15 dias</button>
+                <button type="button" onclick="mudarPeriodo(30)" id="btn-30d" style="flex:1; padding: 6px; font-size: 11px; border: 1px solid #0038A8; background: #0038A8; color: white; border-radius: 6px; cursor: pointer;">30 dias</button>
+                <button type="button" onclick="mudarPeriodo(180)" id="btn-180d" style="flex:1; padding: 6px; font-size: 11px; border: 1px solid #ccc; background: white; border-radius: 6px; cursor: pointer;">6 meses</button>
+                <button type="button" onclick="mudarPeriodo(365)" id="btn-365d" style="flex:1; padding: 6px; font-size: 11px; border: 1px solid #ccc; background: white; border-radius: 6px; cursor: pointer;">1 ano</button>
+            </div>
+
+            <div style="background: #0038A8; color: white; padding: 16px; border-radius: 12px; margin-bottom: 12px; text-align: center;">
+                <div style="display: inline-flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 11px; opacity: 0.9;">Rendimento Acumulado Líquido</span>
+                    <button type="button" class="info-btn" onclick="toggleInfoLiquido()">i</button>
+                </div>
+                <h2 id="dash-liquido" style="margin: 4px 0; font-size: 24px;">+ R$ 3,42</h2>
+                <span id="dash-periodo-label" style="font-size: 10px; opacity: 0.8;">nos últimos 30 dias • Faixa 1 (10% CDI)</span>
+                <div id="info-rendimento-liquido" class="info-box">
+                    <strong>Rendimento líquido</strong> é o valor que efetivamente sobra para você após o desconto estimado de IR e IOF (quando aplicável), com <strong>0% de taxa de administração</strong>.
+                </div>
+            </div>
+
+            <div style="background: white; padding: 14px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <h4 style="margin: 0; color: #002D4B; font-size: 13px;">Gráfico de Crescimento</h4>
+                    <span id="dash-badge-cdi" style="font-size: 10px; color: #0038A8; font-weight: bold; background: #eff6ff; padding: 2px 6px; border-radius: 4px;">📈 Faixa 1 • 10% CDI</span>
+                </div>
+                <div style="height: 90px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; position: relative; display: flex; align-items: flex-end; padding: 10px 10px 0 10px;">
+                    <svg viewBox="0 0 300 80" style="width: 100%; height: 100%; overflow: visible;">
+                        <path id="grafico-curva" d="M 0,70 Q 75,60 150,40 T 300,10" fill="none" stroke="#0038A8" stroke-width="3" />
+                        <path id="grafico-area" d="M 0,70 Q 75,60 150,40 T 300,10 L 300,80 L 0,80 Z" fill="rgba(0, 56, 168, 0.08)" />
+                        <circle id="grafico-ponto" cx="300" cy="10" r="5" fill="#FFEF00" stroke="#0038A8" stroke-width="2" />
+                    </svg>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 10px; color: #666; margin-top: 6px;">
+                    <span id="grafico-inicio-lbl">Início (25 abr)</span>
+                    <span id="grafico-fim-lbl" style="font-weight: bold; color: #0038A8;">Hoje</span>
+                </div>
+            </div>
+
+            <div style="background: white; padding: 14px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <h4 style="margin: 0; color: #002D4B; font-size: 13px;">Faixa progressiva de rendimento</h4>
+                    <span id="dash-faixa-resumo" style="font-size: 10px; color: #0038A8; font-weight: bold;">Sua faixa: 10% CDI</span>
+                </div>
+                <div class="tier-row current-tier" id="tier-row-1">
+                    <div class="tier-header"><span>Faixa 1 • Até 30 dias <span class="tier-badge-now" id="badge-tier-1">Você está aqui</span></span><strong>10% do CDI</strong></div>
+                    <div class="tier-track"><div class="tier-fill" style="width: 10%;"></div></div>
+                </div>
+                <div class="tier-row" id="tier-row-2">
+                    <div class="tier-header"><span>Faixa 2 • 31 a 180 dias <span class="tier-badge-now" id="badge-tier-2" style="display:none;">Você está aqui</span></span><strong>40% do CDI</strong></div>
+                    <div class="tier-track"><div class="tier-fill" style="width: 40%;"></div></div>
+                </div>
+                <div class="tier-row" id="tier-row-3">
+                    <div class="tier-header"><span>Faixa 3 • 181 a 360 dias <span class="tier-badge-now" id="badge-tier-3" style="display:none;">Você está aqui</span></span><strong>70% do CDI</strong></div>
+                    <div class="tier-track"><div class="tier-fill" style="width: 70%;"></div></div>
+                </div>
+                <div class="tier-row" id="tier-row-4">
+                    <div class="tier-header"><span>Faixa 4 • 361 a 720 dias <span class="tier-badge-now" id="badge-tier-4" style="display:none;">Você está aqui</span></span><strong>90% do CDI</strong></div>
+                    <div class="tier-track"><div class="tier-fill" style="width: 90%;"></div></div>
+                </div>
+                <div class="tier-row" id="tier-row-5" style="margin-bottom: 0;">
+                    <div class="tier-header"><span>Faixa 5 • Acima de 720 dias <span class="tier-badge-now" id="badge-tier-5" style="display:none;">Você está aqui</span></span><strong>100% do CDI</strong></div>
+                    <div class="tier-track"><div class="tier-fill" style="width: 100%;"></div></div>
+                </div>
+            </div>
+
+            <div style="background: white; padding: 14px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); font-size: 12px;">
+                <h4 style="margin: 0 0 10px; color: #002D4B; font-size: 13px;">Resumo do Período e Tributos</h4>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: #555;">Rendimento Bruto:</span>
+                    <strong id="dash-bruto" style="color: #002D4B;">+ R$ 4,41</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: #555;">Imposto de Renda (IR):</span>
+                    <span id="dash-ir" style="color: #c53030;">- R$ 0,99 (22,5%)</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: #555;">IOF Regressivo:</span>
+                    <span id="dash-iof" style="color: #2f855a;">R$ 0,00 (Após 30 dias)</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-top: 1px solid #eee; padding-top: 6px; margin-top: 6px;">
+                    <span style="color: #555;">Tarifa / Administração BB:</span>
+                    <span style="color: #2f855a; font-weight: bold;">Sem tarifa (R$ 0,00)</span>
+                </div>
+            </div>
+
+            <div style="background: white; padding: 14px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); font-size: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px;">
+                    <h4 style="margin: 0; color: #002D4B; font-size: 13px;">Movimentação automática</h4>
+                    <button type="button" id="btn-toggle-mov-auto" class="toggle-btn" onclick="toggleMovimentacoesAutomaticas()">Esconder movimentações automáticas</button>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; margin-bottom: 10px; font-size: 11px;">
+                    <div style="text-align: center; flex: 1;"><div>💳</div><strong>Saldo livre</strong></div>
+                    <div style="color: #0038A8; font-weight: bold;">⇄</div>
+                    <div style="text-align: center; flex: 1;"><div>⚡</div><strong>Aplica e resgata</strong></div>
+                    <div style="color: #0038A8; font-weight: bold;">→</div>
+                    <div style="text-align: center; flex: 1;"><div>📈</div><strong>Evolui até 100% CDI</strong></div>
+                </div>
+                <div id="lista-movimentacoes">
+                    <div class="mov-item mov-auto" style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f1f5f9;">
+                        <span>24 de maio • Aplicação automática</span>
+                        <strong style="color: #2f855a;">+ R$ 0,87</strong>
+                    </div>
+                    <div class="mov-item mov-auto" style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f1f5f9;">
+                        <span>23 de maio • Resgate automático Pix</span>
+                        <span style="color: #0038A8; font-weight: bold;">R$ 120,00</span>
+                    </div>
+                    <div class="mov-item mov-manual" style="display: flex; justify-content: space-between; padding: 6px 0;">
+                        <span>22 de maio • Crédito de rendimento</span>
+                        <strong style="color: #2f855a;">+ R$ 0,84</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Modal Carrossel de 4 Cards -->
+    <div id="modal-carrossel" class="carousel-overlay" onclick="if(event.target === this) fecharCarrossel('clique_fora')">
+        <div class="carousel-modal">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 12px; font-weight: bold; color: var(--bb-blue);">Detalhes do BB Rende Fácil</span>
+                <button type="button" onclick="fecharCarrossel('botao_fechar')" style="background: none; border: none; font-size: 16px; cursor: pointer; color: #64748b;">✕</button>
+            </div>
+            <div id="carrossel-conteudo" class="carousel-card"></div>
+            <div class="carousel-dots" id="carrossel-dots"></div>
+            <div style="display: flex; gap: 8px;">
+                <button type="button" id="btn-card-anterior" onclick="cardAnterior()" style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: bold; font-size: 12px; cursor: pointer;">Anterior</button>
+                <button type="button" id="btn-card-proximo" onclick="cardProximo()" class="btn-bb" style="flex: 1.4; padding: 10px; font-size: 12px;">Próximo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Painel de Resultados -->
+    <div id="modal-resultados" class="carousel-overlay" onclick="if(event.target === this) fecharPainelResultados()">
+        <div class="results-modal">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px;">
+                <div>
+                    <h3 style="margin: 0; font-size: 16px; color: #002D4B;">📊 Resultados dos Testes (BB Rende Fácil)</h3>
+                    <span style="font-size: 11px; color: #64748b;">Registros persistidos continuamente (limpeza apenas manual)</span>
+                </div>
+                <button type="button" onclick="fecharPainelResultados()" style="background: none; border: none; font-size: 18px; cursor: pointer; color: #64748b;">✕</button>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
+                <div style="font-size: 12px;">
+                    Filtrar por modo:
+                    <select id="filtro-resultados-modo" onchange="renderizarPainelResultados()" style="width: auto; margin: 0 0 0 6px; padding: 4px 8px; font-size: 12px;">
+                        <option value="todos" selected>Todos (Teste + Demo)</option>
+                        <option value="teste">Apenas Teste Real</option>
+                        <option value="demo">Apenas Demo</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 6px;">
+                    <button type="button" onclick="baixarCSVLocal()" style="background: #0038A8; color: white; border: none; border-radius: 6px; padding: 6px 10px; font-size: 11px; font-weight: bold; cursor: pointer;">Baixar CSV</button>
+                    <button type="button" onclick="limparDadosTeste()" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; padding: 6px 10px; font-size: 11px; font-weight: bold; cursor: pointer;">Limpar registros</button>
+                </div>
+            </div>
+            <div class="kpi-grid" id="painel-kpis"></div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px;">
+                    <strong style="font-size: 12px; color: #002D4B;">Funil do Carrossel (4 cards)</strong>
+                    <div id="painel-funil-cards" style="font-size: 11px; margin-top: 8px; line-height: 1.6;"></div>
+                </div>
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px;">
+                    <strong style="font-size: 12px; color: #002D4B;">Descoberta e Interações</strong>
+                    <div id="painel-interacoes" style="font-size: 11px; margin-top: 8px; line-height: 1.6;"></div>
+                </div>
+            </div>
+            <strong style="font-size: 12px; color: #002D4B;">Histórico Completo dos Eventos</strong>
+            <div style="max-height: 220px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; margin-top: 6px;">
+                <table class="results-table">
+                    <thead>
+                        <tr>
+                            <th>Data / Hora</th>
+                            <th>Partic.</th>
+                            <th>Modo</th>
+                            <th>Tela</th>
+                            <th>Tempo</th>
+                            <th>Evento</th>
+                            <th>Detalhes</th>
+                        </tr>
+                    </thead>
+                    <tbody id="painel-tabela-eventos"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "/api";
+        let clienteAtualId = 1;
+        let sessionId = "sessao_" + Date.now();
+        let modoAtual = "teste";
+        let participanteAtual = "P01";
+        let telaAtual = "tela-login";
+        let inicioTelaMs = Date.now();
+        let rendeFacilAtivo = false;
+        let esconderMovAuto = false;
+
+        function atualizarStatusAPI(online) {
+            const dot = document.getElementById("api-status-dot");
+            const txt = document.getElementById("api-status-txt");
+            if (online) {
+                dot.classList.add("online");
+                txt.innerText = "API + Banco Online";
+            } else {
+                dot.classList.remove("online");
+                txt.innerText = "Local (Offline)";
+            }
+        }
+
+        function atualizarVisibilidadeBannerHome() {
+            const banner = document.getElementById("banner-captacao-home");
+            const cardAtivo = document.getElementById("card-produto-ativo-home");
+            if (banner) banner.style.display = rendeFacilAtivo ? "none" : "block";
+            if (cardAtivo) cardAtivo.style.display = rendeFacilAtivo ? "block" : "none";
+        }
+
+        function atualizarListaMovimentacoes(movs) {
+            const container = document.getElementById("lista-movimentacoes");
+            if (!container || !Array.isArray(movs) || !movs.length) return;
+            container.innerHTML = movs.map((m, idx) => {
+                const isAuto = m.tipo === "auto";
+                const border = idx < movs.length - 1 ? "border-bottom: 1px solid #f1f5f9;" : "";
+                const valorAbs = Math.abs(m.valor).toFixed(2).replace(".", ",");
+                const valorHtml = m.valor > 0
+                    ? `<strong style="color: #2f855a;">+ R$ ${valorAbs}</strong>`
+                    : m.valor < 0
+                        ? `<span style="color: #0038A8; font-weight: bold;">R$ ${valorAbs}</span>`
+                        : `<span style="color: #0038A8; font-weight: bold;">Ativo</span>`;
+                return `
+                    <div class="mov-item ${isAuto ? 'mov-auto' : 'mov-manual'}" style="display: ${isAuto && esconderMovAuto ? 'none' : 'flex'}; justify-content: space-between; padding: 6px 0; ${border}">
+                        <span>${m.data_label} • ${m.descricao}</span>
+                        ${valorHtml}
+                    </div>
+                `;
+            }).join("");
+        }
+
+        async function fazerLogin() {
+            const agencia = document.getElementById("login-agencia").value.trim() || "1234";
+            const conta = document.getElementById("login-conta").value.trim() || "56789-0";
+
+            try {
+                const res = await fetch(`${API_BASE}/login`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ agencia, conta })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    atualizarStatusAPI(true);
+                    clienteAtualId = data.cliente.id;
+                    rendeFacilAtivo = Boolean(data.cliente.rende_facil_ativo);
+                    document.getElementById("home-cliente-nome").innerText = data.cliente.nome;
+                    document.getElementById("home-conta-badge").innerText = `Ag. ${data.cliente.agencia} • Cc. ${data.cliente.conta}`;
+                    document.getElementById("home-saldo").innerText = `R$ ${Number(data.cliente.saldo_disponivel).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                    atualizarVisibilidadeBannerHome();
+                    await carregarContaAPI();
+                }
+            } catch (e) {
+                atualizarStatusAPI(false);
+            }
+            mudarTela("tela-home", "login_acessar");
+        }
+
+        async function carregarContaAPI() {
+            try {
+                const res = await fetch(`${API_BASE}/conta/${clienteAtualId}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    atualizarStatusAPI(true);
+                    rendeFacilAtivo = !data.mostrar_banner_captacao;
+                    document.getElementById("home-saldo").innerText = `R$ ${Number(data.cliente.saldo_disponivel).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                    atualizarVisibilidadeBannerHome();
+                    atualizarListaMovimentacoes(data.movimentacoes);
+                }
+            } catch (e) {
+                atualizarStatusAPI(false);
+            }
+        }
+
+        function mudarTela(idTela, origem = "navegacao") {
+            try {
+                if (telaAtual !== idTela) {
+                    registrarEvento("mudanca_tela", { de: telaAtual, para: idTela, origem });
+                    telaAtual = idTela;
+                    inicioTelaMs = Date.now();
+                }
+            } catch (e) {}
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            const destino = document.getElementById(idTela);
+            if (destino) destino.classList.add('active');
+
+            if (idTela === "tela-home") {
+                atualizarVisibilidadeBannerHome();
+                carregarContaAPI();
+            } else if (idTela === "tela-dashboard") {
+                mudarPeriodo(30);
+            }
+        }
+
+        function atualizarConfigSessao() {
+            modoAtual = document.getElementById("select-modo").value;
+            participanteAtual = document.getElementById("input-participante").value.trim() || "P01";
+        }
+
+        function atualizarContadorEventos() {
+            const fila = JSON.parse(localStorage.getItem("bb_fila_eventos") || "[]");
+            document.getElementById("contador-eventos").innerText = fila.length;
+        }
+
+        function registrarEvento(tipo, payload = {}) {
+            const agora = Date.now();
+            const duracaoMs = agora - inicioTelaMs;
+            const registro = {
+                session_id: sessionId,
+                modo: modoAtual,
+                participante: participanteAtual,
+                timestamp: new Date(agora).toISOString(),
+                tela_atual: telaAtual,
+                duracao_na_tela_ms: duracaoMs,
+                tipo,
+                payload
+            };
+            const fila = JSON.parse(localStorage.getItem("bb_fila_eventos") || "[]");
+            fila.push(registro);
+            localStorage.setItem("bb_fila_eventos", JSON.stringify(fila));
+            atualizarContadorEventos();
+
+            fetch(`${API_BASE}/eventos`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(registro)
+            })
+            .then(res => {
+                if (res.ok) atualizarStatusAPI(true);
+            })
+            .catch(() => {
+                atualizarStatusAPI(false);
+            });
+        }
+
+        async function novaSessao() {
+            sessionId = "sessao_" + Date.now();
+            telaAtual = "tela-login";
+            inicioTelaMs = Date.now();
+            rendeFacilAtivo = false;
+            atualizarVisibilidadeBannerHome();
+
+            try {
+                await fetch(`${API_BASE}/rende-facil/resetar/${clienteAtualId}`, { method: "POST" });
+            } catch (e) {}
+
+            mudarTela("tela-login", "nova_sessao");
+            registrarEvento("inicio_sessao", { participante: participanteAtual, modo: modoAtual });
+        }
+
+        function baixarCSVLocal() {
+            const fila = JSON.parse(localStorage.getItem("bb_fila_eventos") || "[]");
+            if (!fila.length) {
+                alert("Ainda não há eventos registrados.");
+                return;
+            }
+            const cabecalho = ["session_id", "modo", "participante", "timestamp", "tela_atual", "duracao_na_tela_ms", "tipo", "payload"];
+            const linhas = fila.map(ev => [
+                ev.session_id, ev.modo, ev.participante, ev.timestamp,
+                ev.tela_atual, ev.duracao_na_tela_ms, ev.tipo,
+                JSON.stringify(ev.payload).replace(/;/g, ",")
+            ].join(";"));
+            const csv = [cabecalho.join(";"), ...linhas].join("\n");
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `eventos_bb_rende_facil_${participanteAtual}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function abrirPainelResultados() {
+            renderizarPainelResultados();
+            document.getElementById("modal-resultados").classList.add("active");
+        }
+
+        function fecharPainelResultados() {
+            document.getElementById("modal-resultados").classList.remove("active");
+        }
+
+        function limparDadosTeste() {
+            if (confirm("Deseja apagar TODOS os registros salvos de dias anteriores e de hoje?")) {
+                localStorage.removeItem("bb_fila_eventos");
+                atualizarContadorEventos();
+                renderizarPainelResultados();
+            }
+        }
+
+        function renderizarPainelResultados() {
+            const todos = JSON.parse(localStorage.getItem("bb_fila_eventos") || "[]");
+            const filtro = document.getElementById("filtro-resultados-modo").value;
+            const eventos = filtro === "todos" ? todos : todos.filter(e => e.modo === filtro);
+
+            const sessoesMap = {};
+            const cardsVistos = { 1: 0, 2: 0, 3: 0, 4: 0 };
+            let cliquesBanner = 0;
+            let buscasSucesso = 0;
+            let termosBuscados = [];
+            let interacoesSimulador = 0;
+            let cliquesInfo = 0;
+            let togglesMovAuto = 0;
+
+            eventos.forEach(ev => {
+                if (!sessoesMap[ev.session_id]) {
+                    sessoesMap[ev.session_id] = { concluiu: false, inicioTs: new Date(ev.timestamp).getTime(), fimTs: new Date(ev.timestamp).getTime() };
+                }
+                const s = sessoesMap[ev.session_id];
+                const ts = new Date(ev.timestamp).getTime();
+                if (ts < s.inicioTs) s.inicioTs = ts;
+                if (ts > s.fimTs) s.fimTs = ts;
+                if (ev.tipo === "adesao_concluida") s.concluiu = true;
+                if (ev.tipo === "home_clique_banner") cliquesBanner++;
+                if (ev.tipo === "busca_inteligente") {
+                    if (ev.payload && ev.payload.encontrou) buscasSucesso++;
+                    if (ev.payload && ev.payload.termo) termosBuscados.push(ev.payload.termo);
+                }
+                if (ev.tipo === "carrossel_card_visto" && ev.payload && ev.payload.card) {
+                    cardsVistos[ev.payload.card] = (cardsVistos[ev.payload.card] || 0) + 1;
+                }
+                if (ev.tipo === "simulador_interacao") interacoesSimulador++;
+                if (ev.tipo === "dashboard_info_liquido") cliquesInfo++;
+                if (ev.tipo === "dashboard_toggle_mov_auto") togglesMovAuto++;
+            });
+
+            const listaSessoes = Object.values(sessoesMap);
+            const totalSessoes = listaSessoes.length;
+            const concluidas = listaSessoes.filter(s => s.concluiu).length;
+            const taxaConv = totalSessoes ? ((concluidas / totalSessoes) * 100).toFixed(0) : 0;
+            const duracoesSeg = listaSessoes.map(s => Math.max(0, (s.fimTs - s.inicioTs) / 1000)).sort((a, b) => a - b);
+            let medianaSeg = 0;
+            if (duracoesSeg.length) {
+                const mid = Math.floor(duracoesSeg.length / 2);
+                medianaSeg = duracoesSeg.length % 2 !== 0 ? duracoesSeg[mid] : (duracoesSeg[mid - 1] + duracoesSeg[mid]) / 2;
+            }
+
+            document.getElementById("painel-kpis").innerHTML = `
+                <div class="kpi-card"><div class="kpi-label">Sessões Registradas</div><div class="kpi-value">${totalSessoes}</div></div>
+                <div class="kpi-card"><div class="kpi-label">Adesões Concluídas</div><div class="kpi-value">${concluidas} (${taxaConv}%)</div></div>
+                <div class="kpi-card"><div class="kpi-label">Mediana de Duração</div><div class="kpi-value">${medianaSeg.toFixed(1)}s</div></div>
+                <div class="kpi-card"><div class="kpi-label">Total de Eventos</div><div class="kpi-value">${eventos.length}</div></div>
+            `;
+            document.getElementById("painel-funil-cards").innerHTML = `
+                <div>Card 1 (Automação): <strong>${cardsVistos[1]}</strong> visualizações</div>
+                <div>Card 2 (Sem tarifa / Faixas): <strong>${cardsVistos[2]}</strong> visualizações</div>
+                <div>Card 3 (Proteção FGC): <strong>${cardsVistos[3]}</strong> visualizações</div>
+                <div>Card 4 (Tributação): <strong>${cardsVistos[4]}</strong> visualizações</div>
+            `;
+            const termosUnicos = [...new Set(termosBuscados)].join(", ") || "Nenhum termo ainda";
+            document.getElementById("painel-interacoes").innerHTML = `
+                <div>Banner amarelo Home: <strong>${cliquesBanner}</strong> cliques</div>
+                <div>Busca inteligente (sucesso): <strong>${buscasSucesso}</strong> (${termosUnicos})</div>
+                <div>Simulador ajustado: <strong>${interacoesSimulador}</strong> vezes</div>
+                <div>Dashboard (i) / Esconder mov.: <strong>${cliquesInfo}</strong> / <strong>${togglesMovAuto}</strong></div>
+            `;
+            const tbody = document.getElementById("painel-tabela-eventos");
+            if (!eventos.length) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#64748b; padding:14px;">Nenhum evento encontrado para este filtro.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = [...eventos].reverse().map(ev => {
+                const dataFmt = new Date(ev.timestamp).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+                return `
+                <tr>
+                    <td>${dataFmt}</td>
+                    <td><strong>${ev.participante || "-"}</strong></td>
+                    <td>${ev.modo}</td>
+                    <td>${ev.tela_atual}</td>
+                    <td>${(ev.duracao_na_tela_ms / 1000).toFixed(1)}s</td>
+                    <td><strong>${ev.tipo}</strong></td>
+                    <td>${Object.keys(ev.payload || {}).length ? JSON.stringify(ev.payload) : "-"}</td>
+                </tr>
+            `;
+            }).join("");
+        }
+
+        function clicarBannerHome() {
+            registrarEvento("home_clique_banner", {});
+            mudarTela("tela-oferta", "banner_home");
+        }
+
+        function clicarAgoraNao() {
+            registrarEvento("oferta_agora_nao", {});
+            mudarTela("tela-home", "botao_agora_nao");
+        }
+
+        function normalizarTexto(texto) {
+            return (texto || "").toLowerCase().trim();
+        }
+
+        function buscarInteligente(forcarFeedback) {
+            const input = document.getElementById("home-busca");
+            const feedback = document.getElementById("busca-feedback");
+            const termoOriginal = input.value;
+            const termo = normalizarTexto(termoOriginal);
+            const palavrasChave = ["render", "poupar", "rende facil", "rende fácil"];
+
+            if (!termo) {
+                feedback.style.display = "none";
+                return;
+            }
+            const encontrou = palavrasChave.some(chave => termo.includes(chave));
+            if (encontrou) {
+                feedback.style.display = "none";
+                registrarEvento("busca_inteligente", { termo: termoOriginal, encontrou: true });
+                input.value = "";
+                mudarTela("tela-oferta", "busca_inteligente");
+            } else if (forcarFeedback) {
+                registrarEvento("busca_inteligente", { termo: termoOriginal, encontrou: false });
+                feedback.style.display = "block";
+                feedback.innerText = 'Dica: tente buscar por "render", "poupar" ou "rende fácil" para ir direto ao produto.';
+            }
+        }
+
+        function focarBuscaHome() {
+            const input = document.getElementById("home-busca");
+            input.focus();
+            input.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+
+        const cardsProduto = [
+            { badge: "Card 1 de 4 • Automação", titulo: "Seu saldo trabalha por você", texto: "O valor disponível na conta entra automaticamente no BB Rende Fácil, sem você precisar fazer aplicações manuais todo dia." },
+            { badge: "Card 2 de 4 • Sem tarifa e Faixas", titulo: "Zero tarifa e evolução por faixa", texto: "Você não paga tarifa de adesão nem administração. A rentabilidade começa na Faixa 1 (10% do CDI) e evolui progressivamente até 100% do CDI." },
+            { badge: "Card 3 de 4 • Segurança", titulo: "Proteção do FGC", texto: "Conte com a garantia do Fundo Garantidor de Créditos (FGC), dentro dos limites e regras vigentes, além de movimentação ágil." },
+            { badge: "Card 4 de 4 • Transparência", titulo: "Tributação clara e previsão simples", texto: "Acompanhe sua faixa atual, rendimento bruto, líquido, IR regressivo e IOF (nos primeiros 30 dias) direto no seu dashboard." }
+        ];
+        let indiceCardAtual = 0;
+
+        function abrirCarrossel(indice = 0) {
+            indiceCardAtual = indice;
+            registrarEvento("carrossel_aberto", {});
+            renderizarCarrossel();
+            document.getElementById("modal-carrossel").classList.add("active");
+        }
+
+        function fecharCarrossel(motivo = "fechar") {
+            registrarEvento("carrossel_abandonado", { card: indiceCardAtual + 1, motivo });
+            document.getElementById("modal-carrossel").classList.remove("active");
+        }
+
+        function renderizarCarrossel() {
+            const card = cardsProduto[indiceCardAtual];
+            registrarEvento("carrossel_card_visto", { card: indiceCardAtual + 1, titulo: card.titulo });
+            document.getElementById("carrossel-conteudo").innerHTML = `
+                <div style="font-size: 10px; font-weight: bold; color: #0038A8; background: #e0e7ff; display: inline-block; padding: 3px 8px; border-radius: 999px; margin-bottom: 8px;">${card.badge}</div>
+                <h4 style="margin: 0 0 8px; font-size: 15px; color: #002D4B;">${card.titulo}</h4>
+                <p style="margin: 0; font-size: 12px; color: #475569; line-height: 1.45;">${card.texto}</p>
+            `;
+            const dotsContainer = document.getElementById("carrossel-dots");
+            dotsContainer.innerHTML = cardsProduto.map((_, idx) =>
+                `<button type="button" class="carousel-dot ${idx === indiceCardAtual ? 'active' : ''}" onclick="irParaCard(${idx})"></button>`
+            ).join("");
+            document.getElementById("btn-card-anterior").disabled = indiceCardAtual === 0;
+            document.getElementById("btn-card-anterior").style.opacity = indiceCardAtual === 0 ? "0.5" : "1";
+            document.getElementById("btn-card-proximo").innerText = indiceCardAtual === cardsProduto.length - 1 ? "Concluir ativação" : "Próximo";
+        }
+
+        function irParaCard(idx) {
+            indiceCardAtual = idx;
+            renderizarCarrossel();
+        }
+
+        function cardAnterior() {
+            if (indiceCardAtual > 0) {
+                indiceCardAtual--;
+                renderizarCarrossel();
+            }
+        }
+
+        async function cardProximo() {
+            if (indiceCardAtual < cardsProduto.length - 1) {
+                indiceCardAtual++;
+                renderizarCarrossel();
+            } else {
+                document.getElementById("modal-carrossel").classList.remove("active");
+                rendeFacilAtivo = true;
+                atualizarVisibilidadeBannerHome();
+
+                try {
+                    const res = await fetch(`${API_BASE}/rende-facil/ativar`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ cliente_id: clienteAtualId })
+                    });
+                    if (res.ok) atualizarStatusAPI(true);
+                } catch (e) {
+                    atualizarStatusAPI(false);
+                }
+
+                registrarEvento("adesao_concluida", { faixa_inicial: 1, pct_cdi: 10 });
+                mudarTela("tela-sucesso", "concluir_ativacao");
+            }
+        }
+
+        function obterFaixaPorDias(dias) {
+            if (dias <= 30) return { faixa: 1, nome: "Faixa 1 (10% do CDI)", pctCdi: 0.10, ir: 0.225, iof: dias < 30 ? 0.15 : 0 };
+            if (dias <= 180) return { faixa: 2, nome: "Faixa 2 (40% do CDI)", pctCdi: 0.40, ir: 0.225, iof: 0 };
+            if (dias <= 360) return { faixa: 3, nome: "Faixa 3 (70% do CDI)", pctCdi: 0.70, ir: 0.20, iof: 0 };
+            if (dias <= 720) return { faixa: 4, nome: "Faixa 4 (90% do CDI)", pctCdi: 0.90, ir: 0.175, iof: 0 };
+            return { faixa: 5, nome: "Faixa 5 (100% do CDI)", pctCdi: 1.00, ir: 0.15, iof: 0 };
+        }
+
+        let timerSimulador = null;
+        async function calcularSimulacao(registrar = false) {
+            const valor = parseFloat(document.getElementById("sim-valor").value) || 0;
+            const dias = parseInt(document.getElementById("sim-prazo").value);
+
+            let faixaNome, rendBruto, totalImpostos, rendLiquido, pctLiquido, pctImpostos;
+
+            try {
+                const res = await fetch(`${API_BASE}/simular`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ valor, dias })
+                });
+                if (!res.ok) throw new Error("API indisponível");
+                const sim = await res.json();
+                atualizarStatusAPI(true);
+
+                faixaNome = `${sim.faixa_nome} • ${sim.pct_cdi}% CDI`;
+                rendBruto = sim.rendimento_bruto;
+                totalImpostos = sim.total_impostos;
+                rendLiquido = sim.rendimento_liquido;
+                pctLiquido = sim.pct_liquido;
+                pctImpostos = sim.pct_impostos;
+            } catch (e) {
+                atualizarStatusAPI(false);
+                const faixaInfo = obterFaixaPorDias(dias);
+                const taxaAnualEfetiva = 0.1075 * faixaInfo.pctCdi;
+                rendBruto = valor * (Math.pow(1 + taxaAnualEfetiva, dias / 365) - 1);
+                const iof = rendBruto * faixaInfo.iof;
+                const ir = (rendBruto - iof) * faixaInfo.ir;
+                totalImpostos = iof + ir;
+                rendLiquido = rendBruto - totalImpostos;
+                faixaNome = faixaInfo.nome;
+                pctLiquido = rendBruto > 0 ? (rendLiquido / rendBruto) * 100 : 100;
+                pctImpostos = rendBruto > 0 ? (totalImpostos / rendBruto) * 100 : 0;
+            }
+
+            document.getElementById("sim-faixa-nome").innerText = faixaNome;
+            document.getElementById("sim-bruto").innerText = `R$ ${rendBruto.toFixed(2).replace('.', ',')}`;
+            document.getElementById("sim-impostos").innerText = `- R$ ${totalImpostos.toFixed(2).replace('.', ',')}`;
+            document.getElementById("res-liquido").innerText = `R$ ${rendLiquido.toFixed(2).replace('.', ',')}`;
+            document.getElementById("bar-liquido").style.width = `${pctLiquido}%`;
+            document.getElementById("bar-impostos").style.width = `${pctImpostos}%`;
+            document.getElementById("pct-liquido").innerText = pctLiquido.toFixed(1).replace('.', ',');
+            document.getElementById("pct-impostos").innerText = pctImpostos.toFixed(1).replace('.', ',');
+
+            if (registrar) {
+                clearTimeout(timerSimulador);
+                timerSimulador = setTimeout(() => {
+                    registrarEvento("simulador_interacao", { valor, dias, faixa: faixaNome });
+                }, 500);
+            }
+        }
+
+        function toggleInfoLiquido() {
+            const box = document.getElementById("info-rendimento-liquido");
+            box.classList.toggle("active");
+            registrarEvento("dashboard_info_liquido", { aberto: box.classList.contains("active") });
+        }
+
+        function toggleMovimentacoesAutomaticas() {
+            esconderMovAuto = !esconderMovAuto;
+            document.querySelectorAll(".mov-auto").forEach(el => {
+                el.style.display = esconderMovAuto ? "none" : "flex";
+            });
+            document.getElementById("btn-toggle-mov-auto").innerText = esconderMovAuto
+                ? "Mostrar movimentações automáticas"
+                : "Esconder movimentações automáticas";
+            registrarEvento("dashboard_toggle_mov_auto", { escondido: esconderMovAuto });
+        }
+
+        function destacarFaixaDashboard(faixaAtiva) {
+            [1, 2, 3, 4, 5].forEach(num => {
+                const row = document.getElementById(`tier-row-${num}`);
+                const badge = document.getElementById(`badge-tier-${num}`);
+                if (row && badge) {
+                    if (num === faixaAtiva) {
+                        row.classList.add("current-tier");
+                        badge.style.display = "inline-block";
+                    } else {
+                        row.classList.remove("current-tier");
+                        badge.style.display = "none";
+                    }
+                }
+            });
+        }
+
+        async function mudarPeriodo(dias) {
+            registrarEvento("dashboard_periodo", { dias });
+            ["15", "30", "180", "365"].forEach(d => {
+                const btn = document.getElementById(`btn-${d}d`);
+                if (d == dias) {
+                    btn.style.background = "#0038A8";
+                    btn.style.color = "white";
+                    btn.style.borderColor = "#0038A8";
+                } else {
+                    btn.style.background = "white";
+                    btn.style.color = "black";
+                    btn.style.borderColor = "#ccc";
+                }
+            });
+
+            const curva = document.getElementById("grafico-curva");
+            const area = document.getElementById("grafico-area");
+            const labelPeriodo = dias === 15 ? "nos últimos 15 dias"
+                : dias === 30 ? "nos últimos 30 dias"
+                : dias === 180 ? "nos últimos 6 meses"
+                : "no último 1 ano";
+
+            try {
+                const res = await fetch(`${API_BASE}/rende-facil/dashboard/${clienteAtualId}?dias=${dias}`);
+                if (!res.ok) throw new Error("API indisponível");
+                const dash = await res.json();
+                atualizarStatusAPI(true);
+
+                destacarFaixaDashboard(dash.faixa_atual);
+                document.getElementById("dash-liquido").innerText = `+ R$ ${dash.rendimento_liquido.toFixed(2).replace(".", ",")}`;
+                document.getElementById("dash-periodo-label").innerText = `${labelPeriodo} • Faixa ${dash.faixa_atual} (${dash.pct_cdi}% CDI)`;
+                document.getElementById("dash-badge-cdi").innerText = `📈 Faixa ${dash.faixa_atual} • ${dash.pct_cdi}% CDI`;
+                document.getElementById("dash-faixa-resumo").innerText = `Sua faixa: ${dash.pct_cdi}% CDI`;
+                document.getElementById("dash-bruto").innerText = `+ R$ ${dash.rendimento_bruto.toFixed(2).replace(".", ",")}`;
+                document.getElementById("dash-ir").innerText = `- R$ ${dash.ir_valor.toFixed(2).replace(".", ",")} (${dash.ir_pct}%)`;
+                document.getElementById("dash-iof").innerText = dash.iof_valor > 0
+                    ? `- R$ ${dash.iof_valor.toFixed(2).replace(".", ",")} (Incidência IOF)`
+                    : "R$ 0,00 (Isento)";
+                document.getElementById("grafico-inicio-lbl").innerText = dash.grafico.inicio;
+                curva.setAttribute("d", dash.grafico.curva);
+                area.setAttribute("d", dash.grafico.area);
+                atualizarListaMovimentacoes(dash.movimentacoes);
+                return;
+            } catch (e) {
+                atualizarStatusAPI(false);
+            }
+
+            if (dias === 15) {
+                destacarFaixaDashboard(1);
+                document.getElementById("dash-liquido").innerText = "+ R$ 1,45";
+                document.getElementById("dash-periodo-label").innerText = "nos últimos 15 dias • Faixa 1 (10% CDI)";
+                document.getElementById("dash-badge-cdi").innerText = "📈 Faixa 1 • 10% CDI";
+                document.getElementById("dash-faixa-resumo").innerText = "Sua faixa: 10% CDI";
+                document.getElementById("dash-bruto").innerText = "+ R$ 2,21";
+                document.getElementById("dash-ir").innerText = "- R$ 0,43 (22,5%)";
+                document.getElementById("dash-iof").innerText = "- R$ 0,33 (Incidência IOF)";
+                document.getElementById("grafico-inicio-lbl").innerText = "Início (10 mai)";
+                curva.setAttribute("d", "M 0,75 Q 100,70 150,55 T 300,25");
+                area.setAttribute("d", "M 0,75 Q 100,70 150,55 T 300,25 L 300,80 L 0,80 Z");
+            } else if (dias === 30) {
+                destacarFaixaDashboard(1);
+                document.getElementById("dash-liquido").innerText = "+ R$ 3,42";
+                document.getElementById("dash-periodo-label").innerText = "nos últimos 30 dias • Faixa 1 (10% CDI)";
+                document.getElementById("dash-badge-cdi").innerText = "📈 Faixa 1 • 10% CDI";
+                document.getElementById("dash-faixa-resumo").innerText = "Sua faixa: 10% CDI";
+                document.getElementById("dash-bruto").innerText = "+ R$ 4,41";
+                document.getElementById("dash-ir").innerText = "- R$ 0,99 (22,5%)";
+                document.getElementById("dash-iof").innerText = "R$ 0,00 (Após 30 dias)";
+                document.getElementById("grafico-inicio-lbl").innerText = "Início (25 abr)";
+                curva.setAttribute("d", "M 0,70 Q 75,60 150,40 T 300,10");
+                area.setAttribute("d", "M 0,70 Q 75,60 150,40 T 300,10 L 300,80 L 0,80 Z");
+            } else if (dias === 180) {
+                destacarFaixaDashboard(2);
+                document.getElementById("dash-liquido").innerText = "+ R$ 85,10";
+                document.getElementById("dash-periodo-label").innerText = "nos últimos 6 meses • Faixa 2 (40% CDI)";
+                document.getElementById("dash-badge-cdi").innerText = "📈 Faixa 2 • 40% CDI";
+                document.getElementById("dash-faixa-resumo").innerText = "Sua faixa: 40% CDI";
+                document.getElementById("dash-bruto").innerText = "+ R$ 109,80";
+                document.getElementById("dash-ir").innerText = "- R$ 24,70 (22,5%)";
+                document.getElementById("dash-iof").innerText = "R$ 0,00 (Isento)";
+                document.getElementById("grafico-inicio-lbl").innerText = "Nov 2025";
+                curva.setAttribute("d", "M 0,75 Q 100,45 200,20 T 300,5");
+                area.setAttribute("d", "M 0,75 Q 100,45 200,20 T 300,5 L 300,80 L 0,80 Z");
+            } else if (dias === 365) {
+                destacarFaixaDashboard(3);
+                document.getElementById("dash-liquido").innerText = "+ R$ 314,80";
+                document.getElementById("dash-periodo-label").innerText = "no último 1 ano • Faixa 3 (70% CDI)";
+                document.getElementById("dash-badge-cdi").innerText = "📈 Faixa 3 • 70% CDI";
+                document.getElementById("dash-faixa-resumo").innerText = "Sua faixa: 70% CDI";
+                document.getElementById("dash-bruto").innerText = "+ R$ 393,50";
+                document.getElementById("dash-ir").innerText = "- R$ 78,70 (20%)";
+                document.getElementById("dash-iof").innerText = "R$ 0,00 (Isento)";
+                document.getElementById("grafico-inicio-lbl").innerText = "Mai 2025";
+                curva.setAttribute("d", "M 0,78 Q 120,50 220,15 T 300,2");
+                area.setAttribute("d", "M 0,78 Q 120,50 220,15 T 300,2 L 300,80 L 0,80 Z");
+            }
+        }
+
+        let modoModeradorVisivel = false;
+        function alternarModoModerador() {
+            modoModeradorVisivel = !modoModeradorVisivel;
+            const barTel = document.getElementById("barra-telemetria");
+            const barTop = document.getElementById("barra-atalhos-topo");
+            const btnMod = document.getElementById("btn-toggle-moderador");
+            if (barTel) barTel.classList.toggle("moderator-hidden", !modoModeradorVisivel);
+            if (barTop) barTop.classList.toggle("moderator-hidden", !modoModeradorVisivel);
+            if (btnMod) btnMod.innerText = modoModeradorVisivel ? "📱 Ocultar Controles" : "🔧 Moderador";
+        }
+
+        atualizarContadorEventos();
+        atualizarVisibilidadeBannerHome();
+        calcularSimulacao(false);
+        registrarEvento("inicio_sessao", { participante: participanteAtual, modo: modoAtual });
+    </script>
+</body>
+</html>
                 
       
 
